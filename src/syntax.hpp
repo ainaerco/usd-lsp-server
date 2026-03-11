@@ -82,7 +82,10 @@ struct NodeAtOffset
 {
     std::string nodeType;
     TextRange range;
-    bool valid() const { return !nodeType.empty(); }
+    bool valid() const
+    {
+        return !nodeType.empty();
+    }
 };
 
 /** Parse USDA source text; returns a result holding the syntax tree (or invalid on failure). */
@@ -114,8 +117,8 @@ std::vector<UsdDiagnostic> getDiagnostics(const UsdParseResult& result, const st
  * Tree-sitter remains encapsulated in the syntax layer.
  */
 DocumentSymbols extractSymbols(const UsdParseResult& result,
-                                const std::string& text,
-                                const std::string& filePath);
+                               const std::string& text,
+                               const std::string& filePath);
 
 /**
  * Return the smallest node spanning the given byte offset (type + range).

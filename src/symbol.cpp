@@ -10,11 +10,8 @@ PrimSymbol::PrimSymbol(std::string primPath,
                        TextRange range,
                        std::string specifier,
                        std::string typeName)
-    : m_primPath(std::move(primPath)),
-      m_file(std::move(file)),
-      m_range(range),
-      m_specifier(std::move(specifier)),
-      m_typeName(std::move(typeName))
+    : m_primPath(std::move(primPath)), m_file(std::move(file)), m_range(range),
+      m_specifier(std::move(specifier)), m_typeName(std::move(typeName))
 {
 }
 
@@ -73,11 +70,8 @@ PropertySymbol::PropertySymbol(std::string primPath,
                                std::string propertyType,
                                std::string file,
                                TextRange range)
-    : m_primPath(std::move(primPath)),
-      m_propertyName(std::move(propertyName)),
-      m_propertyType(std::move(propertyType)),
-      m_file(std::move(file)),
-      m_range(range)
+    : m_primPath(std::move(primPath)), m_propertyName(std::move(propertyName)),
+      m_propertyType(std::move(propertyType)), m_file(std::move(file)), m_range(range)
 {
 }
 
@@ -136,11 +130,8 @@ RelationshipSymbol::RelationshipSymbol(std::string primPath,
                                        std::vector<std::string> targets,
                                        std::string file,
                                        TextRange range)
-    : m_primPath(std::move(primPath)),
-      m_name(std::move(name)),
-      m_targets(std::move(targets)),
-      m_file(std::move(file)),
-      m_range(range)
+    : m_primPath(std::move(primPath)), m_name(std::move(name)), m_targets(std::move(targets)),
+      m_file(std::move(file)), m_range(range)
 {
 }
 

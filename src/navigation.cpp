@@ -26,8 +26,7 @@ static std::string normalizePrimPath(std::string s)
 
 static std::string nodeTextAtRange(const std::string& text, const TextRange& range)
 {
-    std::size_t start =
-        positionToOffset(text, range.startLine, range.startColumn);
+    std::size_t start = positionToOffset(text, range.startLine, range.startColumn);
     std::size_t end = positionToOffset(text, range.endLine, range.endColumn);
     if(start >= text.size() || end > text.size() || start >= end)
         return {};

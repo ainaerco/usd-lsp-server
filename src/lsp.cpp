@@ -15,8 +15,7 @@ std::unordered_map<std::string, Document> g_documents;
 std::string uriToPath(const std::string& uri)
 {
     const char prefix[] = "file://";
-    if(uri.size() > sizeof(prefix) - 1
-       && uri.compare(0, sizeof(prefix) - 1, prefix) == 0)
+    if(uri.size() > sizeof(prefix) - 1 && uri.compare(0, sizeof(prefix) - 1, prefix) == 0)
     {
         std::string path = uri.substr(sizeof(prefix) - 1);
         while(!path.empty() && path.front() == '/')
@@ -229,6 +228,8 @@ void runLspStdio()
                 result = handleDefinition(params);
             else if(method == "textDocument/hover")
                 result = handleHover(params);
+            // Future: textDocument/completion — use adapter getAttributeDocs/listShaderNodeNames
+            // for attribute list for current prim type and shader discovery.
             else
                 result = json(nullptr);
             sendResponse(std::cout, result, id);

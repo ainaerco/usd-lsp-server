@@ -149,8 +149,7 @@ std::string nodeText(TSNode node, const std::string& text)
     uint32_t end = ts_node_end_byte(node);
     if(start >= text.size() || end > text.size() || start >= end)
         return {};
-    return text.substr(static_cast<std::size_t>(start),
-                       static_cast<std::size_t>(end - start));
+    return text.substr(static_cast<std::size_t>(start), static_cast<std::size_t>(end - start));
 }
 
 void extractPrimsAndPropertiesRecursive(TSNode node,
@@ -206,8 +205,8 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                 const char* stmtType = ts_node_type(stmt);
                 if(!stmtType)
                     continue;
-                if(std::strcmp(stmtType, "attribute_declaration") == 0
-                   || std::strcmp(stmtType, "attribute_assignment") == 0)
+                if(std::strcmp(stmtType, "attribute_declaration") == 0 ||
+                   std::strcmp(stmtType, "attribute_assignment") == 0)
                 {
                     std::string attrType = nodeText(findChildByType(stmt, "attribute_type"), text);
                     TSNode nameNode = findChildByType(stmt, "qualified_identifier");
@@ -216,7 +215,10 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                     std::string attrName = nodeText(nameNode, text);
                     if(!attrName.empty())
                     {
-                        PropertySymbol prop(primPath, attrName, attrType, filePath,
+                        PropertySymbol prop(primPath,
+                                            attrName,
+                                            attrType,
+                                            filePath,
                                             nodeToTextRange(stmt));
                         out.properties.push_back(std::move(prop));
                     }
@@ -229,8 +231,11 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                     std::string relName = nodeText(nameNode, text);
                     if(!relName.empty())
                     {
-                        RelationshipSymbol rel(primPath, relName, {}, filePath,
-                                              nodeToTextRange(stmt));
+                        RelationshipSymbol rel(primPath,
+                                               relName,
+                                               {},
+                                               filePath,
+                                               nodeToTextRange(stmt));
                         out.relationships.push_back(std::move(rel));
                     }
                 }
@@ -260,8 +265,11 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                     }
                     if(!relName.empty())
                     {
-                        RelationshipSymbol rel(primPath, relName, std::move(targets), filePath,
-                                              nodeToTextRange(stmt));
+                        RelationshipSymbol rel(primPath,
+                                               relName,
+                                               std::move(targets),
+                                               filePath,
+                                               nodeToTextRange(stmt));
                         out.relationships.push_back(std::move(rel));
                     }
                 }
@@ -275,14 +283,16 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
     {
         const uint32_t n = ts_node_named_child_count(node);
         for(uint32_t i = 0; i < n; ++i)
-            extractPrimsAndPropertiesRecursive(ts_node_named_child(node, i), text, filePath,
-                                               parentPath, out);
+            extractPrimsAndPropertiesRecursive(ts_node_named_child(node, i),
+                                               text,
+                                               filePath,
+                                               parentPath,
+                                               out);
         return;
     }
     const uint32_t n = ts_node_child_count(node);
     for(uint32_t i = 0; i < n; ++i)
-        extractPrimsAndPropertiesRecursive(ts_node_child(node, i), text, filePath, parentPath,
-                                            out);
+        extractPrimsAndPropertiesRecursive(ts_node_child(node, i), text, filePath, parentPath, out);
 }
 } // namespace
 
@@ -513,8 +523,8 @@ std::vector<UsdDiagnostic> getDiagnostics(const UsdParseResult& result, const st
 }
 
 DocumentSymbols extractSymbols(const UsdParseResult& result,
-                                const std::string& text,
-                                const std::string& filePath)
+                               const std::string& text,
+                               const std::string& filePath)
 {
     DocumentSymbols out;
     if(!result.m_impl || !result.m_impl->tree)
@@ -536,8 +546,9 @@ NodeAtOffset getNodeAtOffset(const UsdParseResult& result,
     if(byteOffset > text.size())
         return no;
     TSNode root = ts_tree_root_node(result.m_impl->tree);
-    TSNode node = ts_node_descendant_for_byte_range(
-        root, static_cast<uint32_t>(byteOffset), static_cast<uint32_t>(byteOffset));
+    TSNode node = ts_node_descendant_for_byte_range(root,
+                                                    static_cast<uint32_t>(byteOffset),
+                                                    static_cast<uint32_t>(byteOffset));
     if(ts_node_is_null(node))
         return no;
     const char* type = ts_node_type(node);

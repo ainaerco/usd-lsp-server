@@ -6,11 +6,6 @@ TEST(TextUtils, PositionToOffset_OffsetToPoint_AsciiRoundTrip)
     std::string text = "line0\nline1\nline2";
     for(int line = 0; line <= 2; ++line)
     {
-        std::size_t lineStart = (line == 0) ? 0 : text.find('\n', 0) + 1;
-        if(line == 1)
-            lineStart = 6;
-        if(line == 2)
-            lineStart = 12;
         for(int col = 0; col <= 5; ++col)
         {
             std::size_t off = positionToOffset(text, line, col);

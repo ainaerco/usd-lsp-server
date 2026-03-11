@@ -1,5 +1,5 @@
-#include <gtest/gtest.h>
 #include "symbol.hpp"
+#include <gtest/gtest.h>
 
 TEST(PrimSymbol, DefaultConstruction)
 {

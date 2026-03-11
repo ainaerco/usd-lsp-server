@@ -58,10 +58,10 @@ def "Root"
     std::optional<HoverInfo> hover = getHover(doc, 2, 4);
     ASSERT_TRUE(hover.has_value());
     EXPECT_FALSE(hover->contents.empty());
-    EXPECT_TRUE(hover->contents.find("Ball") != std::string::npos
-                || hover->contents.find("Prim") != std::string::npos
-                || hover->contents.find("Root") != std::string::npos
-                || hover->contents.find("/") != std::string::npos);
+    EXPECT_TRUE(hover->contents.find("Ball") != std::string::npos ||
+                hover->contents.find("Prim") != std::string::npos ||
+                hover->contents.find("Root") != std::string::npos ||
+                hover->contents.find("/") != std::string::npos);
 }
 
 TEST(Navigation, GetHover_Attribute)
