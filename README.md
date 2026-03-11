@@ -1,0 +1,667 @@
+# OpenUSD LSP — Design & Implementation Plan
+
+A Language Server Protocol (LSP) server for **USDA editing** with **VS Code** and **OpenUSD** integration.
+
+---
+
+## Table of Contents
+
+1. [Overview & Goals](#1-overview--goals)
+2. [Technical Decisions](#2-technical-decisions)
+3. [Architecture](#3-architecture)
+4. [LSP Feature Mapping](#4-lsp-feature-mapping)
+5. [Hard Problems & Strategies](#5-hard-problems--strategies)
+6. [Implementation Plan](#6-implementation-plan)
+7. [Tree-Sitter Grammar](#7-tree-sitter-grammar)
+8. [Future Features](#8-future-features)
+
+---
+
+## 1. Overview & Goals
+
+### Goal
+
+Design an LSP server focused on **USDA editing** with integration into **VS Code** and the **OpenUSD ecosystem**.
+
+### Target Features
+
+- Autocomplete
+- Go-to definition (sublayers, references, payloads, prim targets)
+- Hover documentation
+- Rename symbol
+- Code formatting
+- Semantic tokens
+- Shader discovery
+- Plugin-based schema loading
+- Code highlight
+
+### Key Architectural Decisions
+
+| Decision     | Choice                                      |
+|-------------|---------------------------------------------|
+| **File focus** | Primarily `.usda` files. Binary formats (`.usdc`, `.usdz`) may be supported later but are not primary editing targets. |
+
+---
+
+## 2. Technical Decisions
+
+### 2.1 Parsing Options
+
+#### Option A: OpenUSD Sdf Parser
+
+From OpenUSD runtime. Example API: `SdfLayer::Open()`.
+
+| Pros | Cons |
+|------|------|
+| Accurate USDA parsing | Requires complete files |
+| Produces real USD structures | No incremental parsing |
+| Supports metadata, prim hierarchy, references | No token stream / keyword positions |
+| Fully compatible with USD runtime | Poor for syntax highlighting |
+
+**Conclusion:** Good for **semantic validation**, not for **editor tooling**.
+
+---
+
+#### Option B: tinyusdz
+
+GitHub project: [tinyusdz](https://github.com/tinyusdz/tinyusdz).
+
+| Pros | Cons |
+|------|------|
+| Lightweight | No schema system |
+| Parses USDA/USDZ/USDC | No plugin system |
+| AST-like structure | No shader discovery / asset resolver |
+| Easier integration than full USD | Not fully aligned with OpenUSD behavior |
+
+**Conclusion:** Good semantic parser but **not designed for LSP editing workflows**.
+
+---
+
+#### Option C: tree-sitter (Custom USDA Grammar)
+
+Widely used in modern language servers.
+
+| Pros | Cons |
+|------|------|
+| Incremental parsing | Must implement grammar |
+| Handles incomplete code | No semantic understanding |
+| Token positions, syntax tree on edits | Requires additional semantic analysis layer |
+| Excellent for highlighting, semantic tokens, formatting | |
+
+**Conclusion:** Best solution for **editor-side parsing**.
+
+**Existing implementation:** https://github.com/ColinKennedy/tree-sitter-usd
+
+---
+
+### 2.2 Implementation Language
+
+| Language | Pros | Cons |
+|----------|------|------|
+| **C++** | Direct OpenUSD integration, high performance | LSP libraries less mature |
+| **Rust** | Excellent LSP ecosystem, tree-sitter integration, memory safety | Learning curve, OpenUSD bindings less common |
+
+> Note: Rust implementation exist but looks incomplete: https://github.com/vfx-rs/usd-bind
+
+---
+
+### 2.3 Recommended Stack
+
+```
+C++ or Rust LSP server
+        +
+tree-sitter-usd parser
+        +
+    OpenUSD runtime
+```
+
+Optional enhancement:
+
+```
+tree-sitter (syntax)
+        ↓
+tinyusdz (semantic parsing)
+        ↓
+OpenUSD runtime (schemas/plugins)
+```
+
+---
+
+### 2.4 Final Recommendation
+
+Best long-term architecture:
+
+```
+   tree-sitter-usd
+          │
+          ▼
+    syntax tree
+          │
+          ▼
+  semantic analyzer
+          │
+          ▼
+  OpenUSD runtime
+```
+
+This provides:
+
+- Fast incremental editing
+- Accurate USD semantics
+- Extensibility for large film assets
+
+---
+
+## 3. Architecture
+
+### 3.1 High-Level Hybrid Architecture
+
+```
+        VS Code
+            │
+            ▼
+   USD LSP Server
+            │
+   ├── Syntax Parser (tree-sitter)
+   │   • tokens
+   │   • incremental parsing
+   │   • syntax tree
+   │
+   ├── Semantic Analyzer
+   │   • prim symbol table
+   │   • relationship targets
+   │   • attribute index
+   │
+   └── OpenUSD Runtime
+       • UsdSchemaRegistry
+       • SdrRegistry (shader discovery)
+       • PlugRegistry (plugins)
+       • ArResolver (asset paths)
+```
+
+**Core principle:** Separate three concerns — **syntax parsing**, **semantic understanding**, **navigation index**.
+
+---
+
+### 3.2 Three Engines (Minimal Architecture View)
+
+```
+                VSCode
+                  │
+                  │ LSP
+                  ▼
+            USD LSP Server
+                  │
+ ┌────────────────┼─────────────────┐
+ │                │                 │
+Syntax Engine  Semantic Engine   Symbol Index
+(tree-sitter)  (USD runtime)     (cross-file DB)
+ │                │                 │
+CST + tokens   Schema metadata   Prim locations
+incremental    shader registry   reference graph
+updates        asset resolver    property targets
+```
+
+---
+
+### 3.3 Syntax Engine
+
+- **Input:** tree-sitter USDA grammar.
+- **Responsibilities:**
+  - Incremental parsing
+  - Syntax tree (CST) + token ranges
+  - Comments and whitespace
+- **Provides:** hover ranges, semantic tokens, formatting, symbol extraction.
+
+---
+
+### 3.4 Semantic Engine
+
+Uses OpenUSD runtime components.
+
+**Key APIs:**
+
+- `UsdSchemaRegistry`
+- `SdrRegistry`
+- `PlugRegistry`
+- `ArResolver`
+
+**Responsibilities:**
+
+- Schema metadata, attribute definitions
+- Shader nodes, plugin discovery
+- Asset resolution
+
+**Example (autocomplete):** For `def Sphere "Ball" { float radius }`, `radius` comes from `UsdGeomSphere`.
+
+---
+
+### 3.5 Symbol Index (Core LSP Structure)
+
+The symbol index is the backbone of navigation. It stores scene-graph symbols from all open files.
+
+**Symbol model:**
+
+```
+Symbol
+ ├ name
+ ├ type
+ ├ path
+ ├ file
+ ├ range
+ └ schema
+```
+
+**Example scene:**
+
+```
+/World
+/World/Char
+/World/Char/Body
+/World/Char/Material
+```
+
+Symbol table enables: go-to-definition, rename, relationship resolution, reference navigation.
+
+---
+
+### 3.6 Symbol Index Data Structures
+
+**Prim table — `PrimSymbol`:**
+
+| Field       | Description   |
+|------------|---------------|
+| `prim_path` | e.g. `/World`, `/World/Char` |
+| `file`      | Source file   |
+| `text_range`| Location      |
+| `specifier` | def / over / class |
+| `type_name` | Schema type   |
+
+**Property table — `PropertySymbol`:**
+
+| Field           | Example                |
+|-----------------|------------------------|
+| `prim_path`     | `/World`               |
+| `property_name` | `intensity`            |
+| `property_type` | `float`                |
+| `file`, `text_range` | Location        |
+
+Example: `/World/Light.intensity`
+
+**Relationship table — `RelationshipSymbol`:**
+
+| Field        | Description      |
+|-------------|------------------|
+| `prim_path` | Owning prim      |
+| `name`      | e.g. `material:binding` |
+| `targets`   | Target paths     |
+| `range`     | Text range       |
+
+Example: `/World/Table.material:binding`
+
+---
+
+### 3.7 Cross-File Navigation (The Hard Problem)
+
+**Example:**
+
+```usda
+def "Table"
+{
+    rel material:binding = </Looks/Wood>
+}
+```
+
+The LSP must resolve `/Looks/Wood`, which may be defined in `looks.usda`, `materials.usda`, or another layer.
+
+**Reference graph:** USD files use references, payloads, sublayers. We store an `AssetReference` model:
+
+```
+AssetReference
+ ├ source_file
+ ├ target_asset
+ └ layer_offset
+```
+
+Example dependency:
+
+```
+scene.usda
+  ├ props.usda
+  └ looks.usda
+```
+
+**Cross-file prim resolution algorithm:**
+
+1. `resolve_prim(path)`:
+   - Search local symbol table
+   - Search referenced layers
+   - Search sublayers
+   - Search payloads
+2. **Result:** `Location { file, range }` — used for go-to-definition, rename, hover.
+
+---
+
+### 3.8 Document State Model
+
+Each open document keeps:
+
+```
+Document
+ ├ text
+ ├ syntax_tree
+ ├ symbols
+ └ diagnostics
+```
+
+On edit: **text change** → tree-sitter incremental parse → symbol extraction → update symbol index.
+
+---
+
+### 3.9 Example Navigation Query
+
+User clicks: `</World/Looks/Wood>`.
+
+LSP performs: `resolvePrim("/World/Looks/Wood")`.
+
+Search order: current file → referenced files → sublayers → workspace index.
+
+---
+
+### 3.10 Performance Strategy (Film Assets)
+
+Large pipelines may have thousands of USD files.
+
+| Strategy        | Description |
+|-----------------|-------------|
+| **Lazy indexing** | Parse only open files and direct references. |
+| **Layer cache**   | `LayerCache { parsed layers, dependency graph }`. |
+| **Debounced parsing** | On edit → wait ~200 ms → parse. |
+
+---
+
+## 4. LSP Feature Mapping
+
+| Feature          | Implementation                |
+|------------------|-------------------------------|
+| Autocomplete     | Schema registry + symbol table |
+| Go-to definition | Prim path resolution          |
+| Hover            | Schema metadata               |
+| Rename           | AST edits                     |
+| Semantic tokens  | tree-sitter tokens            |
+| Formatting       | Syntax tree formatting        |
+
+---
+
+## 5. Hard Problems & Strategies
+
+### Scene Graph Resolution
+
+Example: `</World/Looks/Wood>` — must resolve prim paths across files and references.
+
+### Asset Resolution
+
+Example: `@props/table.usd@` — requires `ArResolver`.
+
+### Variants
+
+Example: `variantSet "LOD"` — variant navigation adds complexity.
+
+---
+
+## 6. Implementation Plan
+
+### 6.1 Final Minimal Architecture
+
+**Target ecosystem:** OpenUSD runtime, VS Code client, tree-sitter syntax layer.
+
+```
+LSP server
+  │
+  ├ tree-sitter USDA parser
+  │
+  ├ symbol extractor
+  │
+  ├ workspace symbol index
+  │
+  └ OpenUSD runtime
+        ├ schemas
+        ├ shader discovery
+        └ asset resolver
+```
+
+### 6.2 Suggested Implementation Order
+
+1. **Phase 1 — Syntax:** tree-sitter USDA grammar, incremental parse, tokens, basic diagnostics.
+2. **Phase 2 — Symbol index:** Prim / property / relationship extraction, single-file go-to-definition and hover.
+3. **Phase 3 — Cross-file:** Reference graph, layer cache, `resolve_prim` across layers.
+4. **Phase 4 — Semantic engine:** OpenUSD integration (schemas, shader discovery, asset resolver), autocomplete, richer hover.
+5. **Phase 5 — Polish:** Rename, formatting, semantic tokens, performance tuning.
+
+---
+
+## 7. Tree-Sitter Grammar
+
+A minimal grammar should support: **prims**, **attributes**, **relationships**, **variants**, **metadata**, **references**, **payloads**.
+
+### 7.1 Grammar Skeleton (Conceptual)
+
+Below is a simplified tree-sitter grammar structure. Section headers indicate the intent of each rule group.
+
+**Prim definitions**
+
+- `prim`: specifier?, type_name?, string, metadata_block?, prim_body
+- `specifier`: `def` | `over` | `class`
+- `type_name`: identifier
+
+**Prim body**
+
+- `prim_body`: `{` _prim_statement* `}`
+
+**Prim statements**
+
+- `_prim_statement`: attribute | relationship | metadata_assignment | variant_set | prim
+
+**Attributes** (e.g. `float intensity = 10`)
+
+- `attribute`: type_name, identifier, default_value?
+- `default_value`: `=`, value
+
+**Relationships** (e.g. `rel material:binding = </Looks/Wood>`)
+
+- `relationship`: `rel`, identifier, relationship_targets?
+- `relationship_targets`: `=`, path
+
+**Paths** (e.g. `</World/Light>`)
+
+- `path`: `<`, prim_path, `>`
+- `prim_path`: `/` + segment list
+
+**Metadata** (e.g. `kind = "component"`)
+
+- `metadata_assignment`: identifier, `=`, value
+
+**References / payloads** (e.g. `references = @table.usd@`, `payload = @asset.usd@`)
+
+- `reference`: `references`, `=`, asset_path
+- `payload`: `payload`, `=`, asset_path
+- `asset_path`: `@` path `@`
+
+**Variant sets** (e.g. `variantSet "LOD"`)
+
+- `variant_set`: `variantSet`, string, `{`, variant*, `}`
+- `variant`: `variant`, string, prim_body
+
+**Values**
+
+- `value`: number | string | path | array
+- `number`, `string`, `array`, `identifier`: as usual
+
+### 7.2 Full Grammar (JavaScript / tree-sitter)
+
+```javascript
+module.exports = grammar({
+  name: "usd",
+
+  extras: $ => [
+    /\s/,
+    $.comment
+  ],
+
+  rules: {
+    source_file: $ =>
+      repeat($._statement),
+
+    _statement: $ =>
+      choice($.prim, $.reference, $.payload),
+
+    comment: $ =>
+      token(choice(
+        seq("//", /.*/),
+        seq("#", /.*/)
+      )),
+
+    prim: $ =>
+      seq(
+        optional($.specifier),
+        optional($.type_name),
+        $.string,
+        optional($.metadata_block),
+        $.prim_body
+      ),
+
+    specifier: $ =>
+      choice("def", "over", "class"),
+
+    type_name: $ =>
+      $.identifier,
+
+    prim_body: $ =>
+      seq(
+        "{",
+        repeat($._prim_statement),
+        "}"
+      ),
+
+    _prim_statement: $ =>
+      choice(
+        $.attribute,
+        $.relationship,
+        $.metadata_assignment,
+        $.variant_set,
+        $.prim
+      ),
+
+    attribute: $ =>
+      seq(
+        $.type_name,
+        $.identifier,
+        optional($.default_value)
+      ),
+
+    default_value: $ =>
+      seq(
+        "=",
+        $.value
+      ),
+
+    relationship: $ =>
+      seq(
+        "rel",
+        $.identifier,
+        optional($.relationship_targets)
+      ),
+
+    relationship_targets: $ =>
+      seq(
+        "=",
+        $.path
+      ),
+
+    path: $ =>
+      seq(
+        "<",
+        $.prim_path,
+        ">"
+      ),
+
+    prim_path: $ =>
+      /\/[A-Za-z0-9_\/]+/,
+
+    metadata_assignment: $ =>
+      seq(
+        $.identifier,
+        "=",
+        $.value
+      ),
+
+    reference: $ =>
+      seq(
+        "references",
+        "=",
+        $.asset_path
+      ),
+
+    payload: $ =>
+      seq(
+        "payload",
+        "=",
+        $.asset_path
+      ),
+
+    asset_path: $ =>
+      seq("@", /[^@]+/, "@"),
+
+    variant_set: $ =>
+      seq(
+        "variantSet",
+        $.string,
+        "{",
+        repeat($.variant),
+        "}"
+      ),
+
+    variant: $ =>
+      seq(
+        "variant",
+        $.string,
+        $.prim_body
+      ),
+
+    value: $ =>
+      choice(
+        $.number,
+        $.string,
+        $.path,
+        $.array
+      ),
+
+    number: $ =>
+      /\d+(\.\d+)?/,
+
+    string: $ =>
+      /"[^"]*"/,
+
+    array: $ =>
+      seq(
+        "[",
+        optional(seq($.value, repeat(seq(",", $.value)))),
+        "]"
+      ),
+
+    identifier: $ =>
+      /[A-Za-z_][A-Za-z0-9_]*/,
+  }
+});
+```
+
+---
+
+## 8. Future Features
+
+- Scene graph IntelliSense
+- Variant explorer
+- Reference graph visualization
+- Shader network validation
+- Asset dependency graph
+- Stage composition preview
