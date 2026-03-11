@@ -101,7 +101,7 @@ Widely used in modern language servers.
 | **C++** | Direct OpenUSD integration, high performance | LSP libraries less mature |
 | **Rust** | Excellent LSP ecosystem, tree-sitter integration, memory safety | Learning curve, OpenUSD bindings less common |
 
-> Note: Rust implementation exist but looks incomplete: https://github.com/vfx-rs/usd-bind
+> Note: Rust bindings exist but looks incomplete: https://github.com/vfx-rs/usd-bind
 
 ---
 
@@ -157,26 +157,26 @@ This provides:
 ### 3.1 High-Level Hybrid Architecture
 
 ```
-        VS Code
-            │
-            ▼
-   USD LSP Server
-            │
-   ├── Syntax Parser (tree-sitter)
-   │   • tokens
-   │   • incremental parsing
-   │   • syntax tree
-   │
-   ├── Semantic Analyzer
-   │   • prim symbol table
-   │   • relationship targets
-   │   • attribute index
-   │
-   └── OpenUSD Runtime
-       • UsdSchemaRegistry
-       • SdrRegistry (shader discovery)
-       • PlugRegistry (plugins)
-       • ArResolver (asset paths)
+    VS Code
+        │
+        ▼
+USD LSP Server
+        │
+        ├── Syntax Parser (tree-sitter)
+        │   • tokens
+        │   • incremental parsing
+        │   • syntax tree
+        │
+        ├── Semantic Analyzer
+        │   • prim symbol table
+        │   • relationship targets
+        │   • attribute index
+        │
+        └── OpenUSD Runtime
+            • UsdSchemaRegistry
+            • SdrRegistry (shader discovery)
+            • PlugRegistry (plugins)
+            • ArResolver (asset paths)
 ```
 
 **Core principle:** Separate three concerns — **syntax parsing**, **semantic understanding**, **navigation index**.
@@ -232,7 +232,9 @@ Uses OpenUSD runtime components.
 - Shader nodes, plugin discovery
 - Asset resolution
 
-**Example (autocomplete):** For `def Sphere "Ball" { float radius }`, `radius` comes from `UsdGeomSphere`.
+**Example (autocomplete):**
+
+For `def Sphere "Ball" { float radius }`, `radius` comes from `UsdGeomSphere`.
 
 ---
 
@@ -391,6 +393,30 @@ Large pipelines may have thousands of USD files.
 | Semantic tokens  | tree-sitter tokens            |
 | Formatting       | Syntax tree formatting        |
 
+### 4.1 Code Highlighting
+
+Code highlighting is provided via **semantic tokens** (LSP `textDocument/semanticTokens`) driven by the tree-sitter syntax tree and optional semantic analysis. The server can classify tokens as prims, attributes, relationships, paths, keywords, types, strings, numbers, etc., so the editor can apply theme-based colors.
+
+**Optional: greyed-out (dimmed) code**
+
+To reflect USD composition and variant state, the server can expose **modifiers** so the editor can render some regions with reduced opacity (greyed out):
+
+| Condition | Behavior |
+|-----------|----------|
+| **Deactivated prims** | Prims with `active = false` (or under an inactive ancestor) can be reported with a *dimmed* semantic token modifier so their definitions and bodies are shown greyed out. |
+| **Inactive variants** | Within a `variantSet`, the variant branch that is *not* selected (e.g. not matching the current `variantSetName` / variant selection) can be reported with the same modifier so that inactive variant blocks are greyed out. |
+
+This gives users a clear visual distinction between:
+
+- **Active** content (normal highlighting)
+- **Inactive** content (greyed out): deactivated prims and non-selected variant branches
+
+Implementation notes:
+
+- Semantic token ranges for prims, variant sets, and variant blocks are already available from the symbol index and syntax tree.
+- A configuration option (e.g. `usd-lsp.highlight.dimInactiveCode`) can enable or disable this behaviour; when disabled, all code uses normal highlighting.
+- The client/theme must support the dimmed modifier (e.g. `semanticHighlighting.modifierOpacity` or an equivalent editor setting) for the effect to be visible.
+
 ---
 
 ## 5. Hard Problems & Strategies
@@ -436,7 +462,7 @@ LSP server
 2. **Phase 2 — Symbol index:** Prim / property / relationship extraction, single-file go-to-definition and hover.
 3. **Phase 3 — Cross-file:** Reference graph, layer cache, `resolve_prim` across layers.
 4. **Phase 4 — Semantic engine:** OpenUSD integration (schemas, shader discovery, asset resolver), autocomplete, richer hover.
-5. **Phase 5 — Polish:** Rename, formatting, semantic tokens, performance tuning.
+5. **Phase 5 — Polish:** Rename, formatting, semantic tokens (including optional greyed-out highlighting for deactivated prims and inactive variants), performance tuning.
 
 ---
 
