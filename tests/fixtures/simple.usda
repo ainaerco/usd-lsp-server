@@ -1,0 +1,8 @@
+# Minimal USDA fixture for tests (multi-line snippets go here)
+def "Root"
+{
+    def Sphere "Ball"
+    {
+        float radius = 1.0
+    }
+}

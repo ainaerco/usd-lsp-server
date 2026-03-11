@@ -17,6 +17,14 @@ A Language Server Protocol (LSP) server for **USDA editing** with **VS Code** an
 
 ---
 
+## Building and testing
+
+- **Configure:** `cmake -B build` (on Windows: `-G "Visual Studio 17 2022" -A x64`; or use `-G Ninja` elsewhere).
+- **Build:** `cmake --build build` (add `--config Release` for multi-config generators).
+- **Test:** `ctest --test-dir build --output-on-failure` (with `-C Release` for Visual Studio).
+
+---
+
 ## 1. Overview & Goals
 
 ### Goal
