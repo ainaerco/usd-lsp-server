@@ -43,4 +43,4 @@ Run clang-format and clang-tidy where available so new code adheres to these rul
 - **Tests:** `test_document`, `test_navigation`, `test_symbol`, `test_syntax` (parse, incremental parse, tokens, diagnostics, symbol extraction, node-at-offset, definition, hover). Fixtures in `tests/fixtures/`; test cwd is `build/tests/`.
 - **License:** GPL-3.0 ([LICENSE](LICENSE)); tree-sitter-usd attribution in README §9.
 - **OpenUSD:** Not integrated.
-- **Next steps:** Phase 3 — cross-file resolution (reference graph, layer cache, `resolve_prim` across layers).
+- **Next steps:** Phase 3 — OpenUSD integration via **adapter API** only (no other files may include USD headers). Phase 4 — rename, formatting, semantic tokens. Phase 5 — cross-file resolution (reference graph, layer cache, `resolve_prim` across layers, using the adapter). Preparation for Phase 3: see README §6.3 (adapter API design, stub adapter, CMake option, call-site notes).

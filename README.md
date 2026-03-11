@@ -459,7 +459,7 @@ LSP server
   │
   ├ workspace symbol index
   │
-  └ OpenUSD runtime
+  └ OpenUSD adapter (USD access boundary)
         ├ schemas
         ├ shader discovery
         └ asset resolver
@@ -469,9 +469,20 @@ LSP server
 
 1. **Phase 1 — Syntax:** tree-sitter USDA grammar, incremental parse, tokens, basic diagnostics.
 2. **Phase 2 — Symbol index:** Prim / property / relationship extraction, single-file go-to-definition and hover.
-3. **Phase 3 — Cross-file:** Reference graph, layer cache, `resolve_prim` across layers.
-4. **Phase 4 — Semantic engine:** OpenUSD integration (schemas, shader discovery, asset resolver), autocomplete, richer hover.
-5. **Phase 5 — Polish:** Rename, formatting, semantic tokens (including optional greyed-out highlighting for deactivated prims and inactive variants), performance tuning.
+3. **Phase 3 — OpenUSD adapter:** OpenUSD integration via an **adapter API** only. Schemas, shader discovery, asset resolver; autocomplete and richer hover. **No other source files may include OpenUSD/USD headers** — all USD access goes through the adapter.
+4. **Phase 4 — Rename, formatting, semantic tokens:** Rename symbol, code formatting, semantic tokens (including optional greyed-out highlighting for deactivated prims and inactive variants), performance tuning.
+5. **Phase 5 — Cross-file:** Reference graph, layer cache, `resolve_prim` across layers (uses adapter for asset resolution and optional layer loading).
+
+### 6.3 Preparation for Phase 3 (OpenUSD adapter)
+
+You can prepare in advance without touching OpenUSD:
+
+- **Define the adapter API** — Decide the minimal interface the rest of the server will call. Use only standard and project types (no USD types in the API). Likely operations: resolve asset path (`@path@` → resolved path or URI), schema/type documentation for hover, attribute metadata for a type (for autocomplete/rich hover), optional shader-node listing. Document this in a short API list or header so the real adapter can be implemented to that contract.
+- **Add a stub adapter** — Implement a no-op or stub that satisfies the same interface (e.g. `resolveAssetPath` returns `std::nullopt`, `getSchemaDocs` returns `std::nullopt`). Keep it in its own source file(s); no USD includes anywhere. The core (e.g. navigation, LSP) can call the adapter from day one; behavior stays unchanged until the real implementation is wired in.
+- **CMake and build** — Add an option (e.g. `USE_OPENUSD` or `find_package(USD)`) so the project builds with the stub when OpenUSD is not present, and links the real adapter when it is. Document how to obtain and point to OpenUSD (version, build-from-source or install path).
+- **Call sites** — Identify where the adapter will be used: hover (append schema/attribute docs from adapter), future autocomplete, Phase 5 cross-file (asset resolution). Add comments or extension points there so Phase 3 work is a drop-in.
+
+> Rule: **no file outside the adapter module may `#include` any USD/OpenUSD header.** The adapter is the only boundary that talks to OpenUSD.
 
 ---
 
