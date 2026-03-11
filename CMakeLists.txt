@@ -3,6 +3,7 @@ project(usd-lsp-server LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+option(USE_OPENUSD "Build with OpenUSD adapter (requires vcpkg usd or find_package(pxr))" OFF)
 
 include(FetchContent)
 FetchContent_Declare(

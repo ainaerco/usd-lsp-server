@@ -1,0 +1,63 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 16 },
+  "configurePresets": [
+    {
+      "name": "default",
+      "hidden": false,
+      "description": "Default build without OpenUSD (stub adapter). No vcpkg.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build"
+    },
+    {
+      "name": "vcpkg-openusd",
+      "hidden": false,
+      "description": "Build with OpenUSD via vcpkg. Requires VCPKG_ROOT in environment (e.g. set VCPKG_ROOT to your vcpkg install).",
+      "inherits": "default",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "USE_OPENUSD": "ON"
+      }
+    },
+    {
+      "name": "windows-default",
+      "hidden": false,
+      "description": "Default build on Windows (Visual Studio), no OpenUSD.",
+      "inherits": "default",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64"
+    },
+    {
+      "name": "windows-vcpkg-openusd",
+      "hidden": false,
+      "description": "Windows build with OpenUSD via vcpkg. Requires VCPKG_ROOT in environment.",
+      "inherits": "windows-default",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "USE_OPENUSD": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "default",
+      "configurePreset": "default",
+      "configuration": "Release"
+    },
+    {
+      "name": "vcpkg-openusd",
+      "configurePreset": "vcpkg-openusd",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-default",
+      "configurePreset": "windows-default",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-vcpkg-openusd",
+      "configurePreset": "windows-vcpkg-openusd",
+      "configuration": "Release"
+    }
+  ]
+}

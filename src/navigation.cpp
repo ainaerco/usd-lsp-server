@@ -1,4 +1,5 @@
 #include "navigation.hpp"
+#include "adapter.hpp"
 #include "document.hpp"
 #include "syntax.hpp"
 #include "text_utils.hpp"
@@ -47,6 +48,7 @@ std::optional<Location> resolveDefinition(const Document& doc, int line, int col
         std::string path = normalizePrimPath(pathStr);
         if(path.empty())
             return std::nullopt;
+        // Phase 5: cross-file resolve_prim may use resolveAssetPath() for @path@ references.
         for(const PrimSymbol& prim : syms.prims)
         {
             if(prim.primPath() == path)
@@ -120,6 +122,13 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
                         h.contents += prim.typeName() + " ";
                     h.contents += "\"" + prim.primPath() + "\"";
                 }
+                std::optional<std::string> schemaDocs = getSchemaDocs(prim.typeName());
+                if(schemaDocs.has_value() && !schemaDocs->empty())
+                {
+                    if(!h.contents.empty())
+                        h.contents += "\n\n---\n\n";
+                    h.contents += *schemaDocs;
+                }
                 return h;
             }
         }
@@ -134,8 +143,29 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
         {
             HoverInfo h;
             h.range = node.range;
-            h.contents = prop.propertyType().empty() ? prop.propertyName()
-                                                     : prop.propertyType() + " " + prop.propertyName();
+            h.contents = prop.propertyType().empty()
+                             ? prop.propertyName()
+                             : prop.propertyType() + " " + prop.propertyName();
+            std::string primType;
+            for(const PrimSymbol& prim : syms.prims)
+            {
+                if(prim.primPath() == prop.primPath())
+                {
+                    primType = prim.typeName();
+                    break;
+                }
+            }
+            if(!primType.empty())
+            {
+                std::optional<std::string> attrDocs =
+                    getAttributeDocs(primType, prop.propertyName());
+                if(attrDocs.has_value() && !attrDocs->empty())
+                {
+                    if(!h.contents.empty())
+                        h.contents += "\n\n---\n\n";
+                    h.contents += *attrDocs;
+                }
+            }
             return h;
         }
     }
@@ -174,6 +204,13 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
                 if(!prim.typeName().empty())
                     h.contents += prim.typeName() + " ";
                 h.contents += "\"" + prim.primPath() + "\"";
+            }
+            std::optional<std::string> schemaDocs = getSchemaDocs(prim.typeName());
+            if(schemaDocs.has_value() && !schemaDocs->empty())
+            {
+                if(!h.contents.empty())
+                    h.contents += "\n\n---\n\n";
+                h.contents += *schemaDocs;
             }
             return h;
         }

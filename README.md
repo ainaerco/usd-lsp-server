@@ -20,9 +20,30 @@ A Language Server Protocol (LSP) server for **USDA editing** with **VS Code** an
 
 ## Building and testing
 
-- **Configure:** `cmake -B build` (on Windows: `-G "Visual Studio 17 2022" -A x64`; or use `-G Ninja` elsewhere).
-- **Build:** `cmake --build build` (add `--config Release` for multi-config generators).
-- **Test:** `ctest --test-dir build --output-on-failure` (with `-C Release` for Visual Studio).
+Use **CMake Presets** (no hard-coded paths): `cmake --preset <name>` then `cmake --build --preset <name>`. See `CMakePresets.json` for preset names (e.g. **default**, **windows-default**, **vcpkg-openusd**, **windows-vcpkg-openusd**).
+
+Or configure manually: `cmake -B build` (on Windows: `-G "Visual Studio 17 2022" -A x64`; or `-G Ninja` elsewhere). Build: `cmake --build build` (add `--config Release` for multi-config). Test: `ctest --test-dir build --output-on-failure` (with `-C Release` for Visual Studio).
+
+### Building with OpenUSD (vcpkg)
+
+To enable the OpenUSD adapter (schema docs, attribute docs, asset resolution for Phase 5), install the `usd` port in vcpkg, then configure using **CMake Presets** (no hard-coded paths):
+
+```bash
+# In your vcpkg install (set VCPKG_ROOT to that path, or export it)
+vcpkg install usd:x64-windows
+
+# Use a preset (VCPKG_ROOT must be set in your environment)
+export VCPKG_ROOT=/path/to/your/vcpkg   # or set VCPKG_ROOT on Windows
+cmake --preset vcpkg-openusd             # or windows-vcpkg-openusd on Windows
+cmake --build --preset vcpkg-openusd
+```
+
+Available presets (see `CMakePresets.json`):
+
+- **default** / **windows-default** — build without OpenUSD (stub adapter)
+- **vcpkg-openusd** / **windows-vcpkg-openusd** — build with OpenUSD; requires `VCPKG_ROOT` in the environment pointing at your vcpkg installation
+
+Without a preset, you can still pass the vcpkg toolchain and options manually; `VCPKG_ROOT` must be set (environment or `-DVCPKG_ROOT=...`) when using `cmake/toolchain-vcpkg.cmake`. Without `USE_OPENUSD` (default), the server uses a stub adapter; hover and navigation work, but schema/attribute documentation from OpenUSD is not available.
 
 ---
 
