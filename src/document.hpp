@@ -30,6 +30,9 @@ public:
     /** Current parse result (lazy parse on first access). */
     const UsdParseResult& getParseResult() const;
 
+    /** Extracted prim, property, and relationship symbols (recomputed on each call). */
+    DocumentSymbols getSymbols() const;
+
 private:
     void ensureParsed() const;
 

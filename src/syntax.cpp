@@ -117,6 +117,173 @@ void collectDiagnosticsRecursive(TSNode node,
     for(uint32_t i = 0; i < n; ++i)
         collectDiagnosticsRecursive(ts_node_child(node, i), text, out);
 }
+
+TextRange nodeToTextRange(TSNode node)
+{
+    TSPoint start = ts_node_start_point(node);
+    TSPoint end = ts_node_end_point(node);
+    TextRange r;
+    r.startLine = static_cast<int>(start.row);
+    r.startColumn = static_cast<int>(start.column);
+    r.endLine = static_cast<int>(end.row);
+    r.endColumn = static_cast<int>(end.column);
+    return r;
+}
+
+TSNode findChildByType(TSNode node, const char* typeName)
+{
+    const uint32_t n = ts_node_child_count(node);
+    for(uint32_t i = 0; i < n; ++i)
+    {
+        TSNode child = ts_node_child(node, i);
+        const char* type = ts_node_type(child);
+        if(type && std::strcmp(type, typeName) == 0)
+            return child;
+    }
+    return TSNode{};
+}
+
+std::string nodeText(TSNode node, const std::string& text)
+{
+    uint32_t start = ts_node_start_byte(node);
+    uint32_t end = ts_node_end_byte(node);
+    if(start >= text.size() || end > text.size() || start >= end)
+        return {};
+    return text.substr(static_cast<std::size_t>(start),
+                       static_cast<std::size_t>(end - start));
+}
+
+void extractPrimsAndPropertiesRecursive(TSNode node,
+                                        const std::string& text,
+                                        const std::string& filePath,
+                                        const std::string& parentPath,
+                                        DocumentSymbols& out)
+{
+    const char* type = ts_node_type(node);
+    if(!type)
+        return;
+    if(std::strcmp(type, "prim_definition") == 0)
+    {
+        std::string specifier;
+        std::string typeName;
+        std::string name;
+        TSNode blockNode = TSNode{};
+        const uint32_t n = ts_node_child_count(node);
+        for(uint32_t i = 0; i < n; ++i)
+        {
+            TSNode child = ts_node_child(node, i);
+            const char* childType = ts_node_type(child);
+            if(!childType)
+                continue;
+            if(std::strcmp(childType, "identifier") == 0)
+            {
+                std::string id = nodeText(child, text);
+                if(id == "def" || id == "over" || id == "class")
+                    specifier = std::move(id);
+            }
+            else if(std::strcmp(childType, "prim_type") == 0)
+                typeName = nodeText(child, text);
+            else if(std::strcmp(childType, "string") == 0)
+            {
+                name = nodeText(child, text);
+                if(name.size() >= 2 && name.front() == '"' && name.back() == '"')
+                    name = name.substr(1, name.size() - 2);
+            }
+            else if(std::strcmp(childType, "block") == 0)
+                blockNode = child;
+        }
+        if(name.empty())
+            name = "unnamed";
+        std::string primPath = parentPath.empty() ? "/" + name : parentPath + "/" + name;
+        PrimSymbol prim(primPath, filePath, nodeToTextRange(node), specifier, typeName);
+        out.prims.push_back(std::move(prim));
+        if(!ts_node_is_null(blockNode))
+        {
+            const uint32_t blockChildCount = ts_node_named_child_count(blockNode);
+            for(uint32_t j = 0; j < blockChildCount; ++j)
+            {
+                TSNode stmt = ts_node_named_child(blockNode, j);
+                const char* stmtType = ts_node_type(stmt);
+                if(!stmtType)
+                    continue;
+                if(std::strcmp(stmtType, "attribute_declaration") == 0
+                   || std::strcmp(stmtType, "attribute_assignment") == 0)
+                {
+                    std::string attrType = nodeText(findChildByType(stmt, "attribute_type"), text);
+                    TSNode nameNode = findChildByType(stmt, "qualified_identifier");
+                    if(ts_node_is_null(nameNode))
+                        nameNode = findChildByType(stmt, "identifier");
+                    std::string attrName = nodeText(nameNode, text);
+                    if(!attrName.empty())
+                    {
+                        PropertySymbol prop(primPath, attrName, attrType, filePath,
+                                            nodeToTextRange(stmt));
+                        out.properties.push_back(std::move(prop));
+                    }
+                }
+                else if(std::strcmp(stmtType, "relationship_declaration") == 0)
+                {
+                    TSNode nameNode = findChildByType(stmt, "qualified_identifier");
+                    if(ts_node_is_null(nameNode))
+                        nameNode = findChildByType(stmt, "identifier");
+                    std::string relName = nodeText(nameNode, text);
+                    if(!relName.empty())
+                    {
+                        RelationshipSymbol rel(primPath, relName, {}, filePath,
+                                              nodeToTextRange(stmt));
+                        out.relationships.push_back(std::move(rel));
+                    }
+                }
+                else if(std::strcmp(stmtType, "relationship_assignment") == 0)
+                {
+                    TSNode nameNode = findChildByType(stmt, "qualified_identifier");
+                    if(ts_node_is_null(nameNode))
+                        nameNode = findChildByType(stmt, "identifier");
+                    std::string relName = nodeText(nameNode, text);
+                    std::vector<std::string> targets;
+                    TSNode pathsNode = findChildByType(stmt, "prim_paths");
+                    if(!ts_node_is_null(pathsNode))
+                    {
+                        const uint32_t pathCount = ts_node_child_count(pathsNode);
+                        for(uint32_t k = 0; k < pathCount; ++k)
+                        {
+                            TSNode pathNode = ts_node_child(pathsNode, k);
+                            if(std::strcmp(ts_node_type(pathNode), "prim_path") == 0)
+                                targets.push_back(nodeText(pathNode, text));
+                        }
+                    }
+                    else
+                    {
+                        TSNode pathNode = findChildByType(stmt, "prim_path");
+                        if(!ts_node_is_null(pathNode))
+                            targets.push_back(nodeText(pathNode, text));
+                    }
+                    if(!relName.empty())
+                    {
+                        RelationshipSymbol rel(primPath, relName, std::move(targets), filePath,
+                                              nodeToTextRange(stmt));
+                        out.relationships.push_back(std::move(rel));
+                    }
+                }
+                else if(std::strcmp(stmtType, "prim_definition") == 0)
+                    extractPrimsAndPropertiesRecursive(stmt, text, filePath, primPath, out);
+            }
+        }
+        return;
+    }
+    if(std::strcmp(type, "block") == 0)
+    {
+        const uint32_t n = ts_node_named_child_count(node);
+        for(uint32_t i = 0; i < n; ++i)
+            extractPrimsAndPropertiesRecursive(ts_node_named_child(node, i), text, filePath,
+                                               parentPath, out);
+        return;
+    }
+    const uint32_t n = ts_node_child_count(node);
+    for(uint32_t i = 0; i < n; ++i)
+        extractPrimsAndPropertiesRecursive(ts_node_child(node, i), text, filePath, parentPath,
+                                            out);
+}
 } // namespace
 
 struct UsdParseResult::Impl
@@ -343,4 +510,44 @@ std::vector<UsdDiagnostic> getDiagnostics(const UsdParseResult& result, const st
     TSNode root = ts_tree_root_node(result.m_impl->tree);
     collectDiagnosticsRecursive(root, text, diagnostics);
     return diagnostics;
+}
+
+DocumentSymbols extractSymbols(const UsdParseResult& result,
+                                const std::string& text,
+                                const std::string& filePath)
+{
+    DocumentSymbols out;
+    if(!result.m_impl || !result.m_impl->tree)
+        return out;
+    TSNode root = ts_tree_root_node(result.m_impl->tree);
+    const uint32_t n = ts_node_child_count(root);
+    for(uint32_t i = 0; i < n; ++i)
+        extractPrimsAndPropertiesRecursive(ts_node_child(root, i), text, filePath, "", out);
+    return out;
+}
+
+NodeAtOffset getNodeAtOffset(const UsdParseResult& result,
+                             const std::string& text,
+                             std::size_t byteOffset)
+{
+    NodeAtOffset no;
+    if(!result.m_impl || !result.m_impl->tree)
+        return no;
+    if(byteOffset > text.size())
+        return no;
+    TSNode root = ts_tree_root_node(result.m_impl->tree);
+    TSNode node = ts_node_descendant_for_byte_range(
+        root, static_cast<uint32_t>(byteOffset), static_cast<uint32_t>(byteOffset));
+    if(ts_node_is_null(node))
+        return no;
+    const char* type = ts_node_type(node);
+    if(type)
+        no.nodeType = type;
+    TSPoint start = ts_node_start_point(node);
+    TSPoint end = ts_node_end_point(node);
+    no.range.startLine = static_cast<int>(start.row);
+    no.range.startColumn = static_cast<int>(start.column);
+    no.range.endLine = static_cast<int>(end.row);
+    no.range.endColumn = static_cast<int>(end.column);
+    return no;
 }

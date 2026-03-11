@@ -17,3 +17,13 @@ add_executable(test_syntax test_syntax.cpp)
 target_link_libraries(test_syntax PRIVATE usd_lsp_core GTest::gtest_main)
 target_include_directories(test_syntax PRIVATE ${CMAKE_SOURCE_DIR}/src)
 gtest_discover_tests(test_syntax WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
+add_executable(test_navigation test_navigation.cpp)
+target_link_libraries(test_navigation PRIVATE usd_lsp_core GTest::gtest_main)
+target_include_directories(test_navigation PRIVATE ${CMAKE_SOURCE_DIR}/src)
+gtest_discover_tests(test_navigation WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
+add_executable(test_text_utils test_text_utils.cpp)
+target_link_libraries(test_text_utils PRIVATE usd_lsp_core GTest::gtest_main)
+target_include_directories(test_text_utils PRIVATE ${CMAKE_SOURCE_DIR}/src)
+gtest_discover_tests(test_text_utils WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})

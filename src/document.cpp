@@ -89,6 +89,11 @@ const UsdParseResult& Document::getParseResult() const
     return m_parseResult;
 }
 
+DocumentSymbols Document::getSymbols() const
+{
+    return extractSymbols(getParseResult(), m_text, m_path);
+}
+
 void Document::ensureParsed() const
 {
     if(!m_parseResult.valid())

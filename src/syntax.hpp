@@ -68,6 +68,21 @@ private:
     friend std::vector<UsdToken> getTokens(const UsdParseResult& result);
     friend std::vector<UsdDiagnostic> getDiagnostics(const UsdParseResult& result,
                                                      const std::string& text);
+    friend DocumentSymbols extractSymbols(const UsdParseResult& result,
+                                          const std::string& text,
+                                          const std::string& filePath);
+    friend struct NodeAtOffset;
+    friend NodeAtOffset getNodeAtOffset(const UsdParseResult& result,
+                                        const std::string& text,
+                                        std::size_t byteOffset);
+};
+
+/** Smallest node at a byte offset (type + range). Empty type if none. */
+struct NodeAtOffset
+{
+    std::string nodeType;
+    TextRange range;
+    bool valid() const { return !nodeType.empty(); }
 };
 
 /** Parse USDA source text; returns a result holding the syntax tree (or invalid on failure). */
@@ -93,3 +108,19 @@ std::vector<UsdToken> getTokens(const UsdParseResult& result);
 
 /** Collect parse error diagnostics from ERROR / MISSING nodes. */
 std::vector<UsdDiagnostic> getDiagnostics(const UsdParseResult& result, const std::string& text);
+
+/**
+ * Extract prim, property, and relationship symbols from the parse result.
+ * Tree-sitter remains encapsulated in the syntax layer.
+ */
+DocumentSymbols extractSymbols(const UsdParseResult& result,
+                                const std::string& text,
+                                const std::string& filePath);
+
+/**
+ * Return the smallest node spanning the given byte offset (type + range).
+ * Invalid/empty if no tree or offset out of range.
+ */
+NodeAtOffset getNodeAtOffset(const UsdParseResult& result,
+                             const std::string& text,
+                             std::size_t byteOffset);

@@ -71,3 +71,57 @@ TEST(Document, ApplyEdits_IncrementalParse)
     EXPECT_EQ(after.rootType(), "module");
     EXPECT_TRUE(after.hasRootDescendantOfType("prim_definition"));
 }
+
+static std::string readFile(const std::string& path)
+{
+    std::ifstream f(path);
+    if(!f)
+        return {};
+    std::ostringstream os;
+    os << f.rdbuf();
+    return os.str();
+}
+
+TEST(Document, GetSymbols_FromFixture)
+{
+    std::string text = readFile("fixtures/simple.usda");
+    ASSERT_FALSE(text.empty());
+    Document doc(text, "fixtures/simple.usda");
+    DocumentSymbols syms = doc.getSymbols();
+    EXPECT_GE(syms.prims.size(), 2u) << "expect at least /Root and /Root/Ball";
+    EXPECT_GE(syms.properties.size(), 1u) << "expect at least float radius";
+    bool hasRoot = false;
+    bool hasBall = false;
+    for(const PrimSymbol& p : syms.prims)
+    {
+        if(p.primPath() == "/Root")
+            hasRoot = true;
+        if(p.primPath() == "/Root/Ball")
+            hasBall = true;
+    }
+    EXPECT_TRUE(hasRoot) << "should have prim /Root";
+    EXPECT_TRUE(hasBall) << "should have prim /Root/Ball";
+    bool hasRadius = false;
+    for(const PropertySymbol& prop : syms.properties)
+    {
+        if(prop.propertyName() == "radius" && prop.primPath() == "/Root/Ball")
+            hasRadius = true;
+    }
+    EXPECT_TRUE(hasRadius) << "should have property radius on /Root/Ball";
+}
+
+TEST(Document, GetSymbols_FromFixtureWithRelationship)
+{
+    std::string text = readFile("fixtures/with_relationship.usda");
+    ASSERT_FALSE(text.empty());
+    Document doc(text, "fixtures/with_relationship.usda");
+    DocumentSymbols syms = doc.getSymbols();
+    EXPECT_GE(syms.relationships.size(), 1u) << "expect at least one relationship";
+    bool hasBinding = false;
+    for(const RelationshipSymbol& r : syms.relationships)
+    {
+        if(r.name() == "material:binding" && r.primPath() == "/World/Table")
+            hasBinding = true;
+    }
+    EXPECT_TRUE(hasBinding) << "should have rel material:binding on /World/Table";
+}

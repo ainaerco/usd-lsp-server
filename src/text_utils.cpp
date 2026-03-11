@@ -1,5 +1,6 @@
 #include "text_utils.hpp"
 #include <algorithm>
+#include <cstddef>
 
 namespace
 {
@@ -8,6 +9,26 @@ bool editLess(const TextEdit& a, const TextEdit& b)
     if(a.startLine != b.startLine)
         return a.startLine < b.startLine;
     return a.startColumn < b.startColumn;
+}
+
+// UTF-8: LSP line/column are in code points (characters), not bytes.
+
+inline bool isUtf8LeadingByte(unsigned char c)
+{
+    return c < 0x80 || c >= 0xC0;
+}
+
+inline int utf8CodePointLength(unsigned char c)
+{
+    if(c < 0x80)
+        return 1;
+    if(c < 0xE0)
+        return 2;
+    if(c < 0xF0)
+        return 3;
+    if(c < 0xF8)
+        return 4;
+    return 1;
 }
 } // namespace
 
@@ -21,12 +42,21 @@ std::size_t positionToOffset(const std::string& text, int line, int column)
             ++row;
         ++i;
     }
-    // i is at the start of line `line`; add column (bytes)
     int col = 0;
     while(col < column && i < text.size())
     {
-        ++i;
-        ++col;
+        unsigned char u = static_cast<unsigned char>(text[i]);
+        if(isUtf8LeadingByte(u))
+        {
+            ++col;
+            std::size_t len = static_cast<std::size_t>(utf8CodePointLength(u));
+            if(len > 1 && i + len <= text.size())
+                i += len;
+            else
+                ++i;
+        }
+        else
+            ++i;
     }
     return i;
 }
@@ -34,7 +64,6 @@ std::size_t positionToOffset(const std::string& text, int line, int column)
 std::pair<int, int> offsetToPoint(const std::string& text, std::size_t offset)
 {
     int row = 0;
-    int column = 0;
     std::size_t lineStart = 0;
     for(std::size_t i = 0; i < text.size() && i < offset; ++i)
     {
@@ -44,7 +73,18 @@ std::pair<int, int> offsetToPoint(const std::string& text, std::size_t offset)
             lineStart = i + 1;
         }
     }
-    column = static_cast<int>(offset - lineStart);
+    int column = 0;
+    for(std::size_t i = lineStart; i < offset && i < text.size();)
+    {
+        unsigned char u = static_cast<unsigned char>(text[i]);
+        if(isUtf8LeadingByte(u))
+            ++column;
+        std::size_t len = static_cast<std::size_t>(utf8CodePointLength(u));
+        if(len > 1 && i + len <= text.size())
+            i += len;
+        else
+            ++i;
+    }
     return {row, column};
 }
 

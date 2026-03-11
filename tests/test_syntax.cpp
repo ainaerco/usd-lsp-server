@@ -105,3 +105,35 @@ TEST(Syntax, GetDiagnostics_InvalidInput_HasError)
     EXPECT_GE(diags[0].severity, 1);
     EXPECT_FALSE(diags[0].message.empty());
 }
+
+TEST(Syntax, ExtractSymbols_FromFixture)
+{
+    std::string text = readFile("fixtures/simple.usda");
+    ASSERT_FALSE(text.empty());
+    UsdParseResult result = parseUsda(text);
+    ASSERT_TRUE(result.valid());
+    DocumentSymbols syms = extractSymbols(result, text, "fixtures/simple.usda");
+    EXPECT_GE(syms.prims.size(), 2u);
+    EXPECT_GE(syms.properties.size(), 1u);
+    bool hasRoot = false;
+    for(const PrimSymbol& p : syms.prims)
+    {
+        if(p.primPath() == "/Root")
+            hasRoot = true;
+    }
+    EXPECT_TRUE(hasRoot);
+}
+
+TEST(Syntax, GetNodeAtOffset_ReturnsExpected)
+{
+    std::string text = "def \"Root\" {}";
+    UsdParseResult result = parseUsda(text);
+    ASSERT_TRUE(result.valid());
+    std::size_t offsetDef = text.find("def");
+    ASSERT_NE(offsetDef, std::string::npos);
+    NodeAtOffset node = getNodeAtOffset(result, text, offsetDef);
+    EXPECT_TRUE(node.valid());
+    EXPECT_TRUE(node.nodeType == "identifier" || node.nodeType == "def")
+        << "node type is " << node.nodeType;
+    EXPECT_EQ(node.range.startLine, 0);
+}

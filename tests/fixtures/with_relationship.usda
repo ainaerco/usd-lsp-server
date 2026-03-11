@@ -1,0 +1,16 @@
+# Fixture with prim, attribute, and relationship for symbol tests
+def "World"
+{
+    def "Table"
+    {
+        rel material:binding = </Looks/Wood>
+    }
+}
+
+def "Looks"
+{
+    def "Wood"
+    {
+        color3f diffuseColor = (0.5, 0.3, 0.1)
+    }
+}

@@ -1,16 +1,7 @@
-#include <iostream>
-#include <string>
+#include "lsp.hpp"
 
 int main()
 {
-    std::cout << "USD LSP Server (scaffold)\n";
-    std::string line;
-    while (std::getline(std::cin, line))
-    {
-        if (line == "exit" || line == "quit")
-        {
-            break;
-        }
-    }
+    runLspStdio();
     return 0;
 }
