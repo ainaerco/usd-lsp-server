@@ -33,6 +33,90 @@ bool nodeHasDescendantOfType(TSNode node, const char* typeName)
     }
     return false;
 }
+
+const char* nodeTypeToTokenType(const char* nodeType)
+{
+    if(!nodeType)
+        return nullptr;
+    if(std::strcmp(nodeType, "prim_type") == 0)
+        return "keyword";
+    if(std::strcmp(nodeType, "comment") == 0)
+        return "comment";
+    if(std::strcmp(nodeType, "string") == 0)
+        return "string";
+    if(std::strcmp(nodeType, "identifier") == 0)
+        return "variable";
+    if(std::strcmp(nodeType, "qualified_identifier") == 0)
+        return "variable";
+    if(std::strcmp(nodeType, "attribute_type") == 0)
+        return "type";
+    if(std::strcmp(nodeType, "_identifier") == 0)
+        return "type";
+    if(std::strcmp(nodeType, "integer") == 0)
+        return "number";
+    if(std::strcmp(nodeType, "float") == 0)
+        return "number";
+    if(std::strcmp(nodeType, "bool") == 0)
+        return "keyword";
+    if(std::strcmp(nodeType, "None") == 0)
+        return "keyword";
+    if(std::strcmp(nodeType, "relationship_type") == 0)
+        return "keyword";
+    if(std::strcmp(nodeType, "custom") == 0 || std::strcmp(nodeType, "uniform") == 0)
+        return "keyword";
+    if(std::strcmp(nodeType, "attribute_property") == 0)
+        return "property";
+    if(std::strcmp(nodeType, "prim_path") == 0)
+        return "string";
+    if(std::strcmp(nodeType, "asset_path") == 0)
+        return "string";
+    return nullptr;
+}
+
+void collectTokensRecursive(TSNode node, std::vector<UsdToken>& out)
+{
+    const char* type = ts_node_type(node);
+    if(!type || ts_node_is_error(node) || ts_node_is_missing(node))
+        return;
+    const char* tokenType = nodeTypeToTokenType(type);
+    if(tokenType)
+    {
+        TSPoint start = ts_node_start_point(node);
+        TSPoint end = ts_node_end_point(node);
+        UsdToken tok;
+        tok.range.startLine = static_cast<int>(start.row);
+        tok.range.startColumn = static_cast<int>(start.column);
+        tok.range.endLine = static_cast<int>(end.row);
+        tok.range.endColumn = static_cast<int>(end.column);
+        tok.type = tokenType;
+        out.push_back(std::move(tok));
+    }
+    const uint32_t n = ts_node_child_count(node);
+    for(uint32_t i = 0; i < n; ++i)
+        collectTokensRecursive(ts_node_child(node, i), out);
+}
+
+void collectDiagnosticsRecursive(TSNode node,
+                                 const std::string& text,
+                                 std::vector<UsdDiagnostic>& out)
+{
+    if(ts_node_is_error(node) || ts_node_is_missing(node))
+    {
+        TSPoint start = ts_node_start_point(node);
+        TSPoint end = ts_node_end_point(node);
+        UsdDiagnostic d;
+        d.range.startLine = static_cast<int>(start.row);
+        d.range.startColumn = static_cast<int>(start.column);
+        d.range.endLine = static_cast<int>(end.row);
+        d.range.endColumn = static_cast<int>(end.column);
+        d.message = ts_node_is_missing(node) ? "Missing token" : "Syntax error";
+        d.severity = 1; /* error */
+        out.push_back(std::move(d));
+    }
+    const uint32_t n = ts_node_child_count(node);
+    for(uint32_t i = 0; i < n; ++i)
+        collectDiagnosticsRecursive(ts_node_child(node, i), text, out);
+}
 } // namespace
 
 struct UsdParseResult::Impl
@@ -167,4 +251,96 @@ UsdParseResult parseUsda(const std::string& text)
         return result;
     result.m_impl = new UsdParseResult::Impl(tree);
     return result;
+}
+
+void* createUsdaParser()
+{
+    TSParser* p = ts_parser_new();
+    if(!p)
+        return nullptr;
+    if(!ts_parser_set_language(p, tree_sitter_usd()))
+    {
+        ts_parser_delete(p);
+        return nullptr;
+    }
+    return p;
+}
+
+void deleteUsdaParser(void* parser)
+{
+    if(parser)
+        ts_parser_delete(static_cast<TSParser*>(parser));
+}
+
+void incrementalParseUsda(UsdParseResult* result,
+                          void* parser,
+                          const std::string& newText,
+                          const std::vector<AppliedEdit>& edits)
+{
+    if(!result || !parser)
+        return;
+    TSParser* p = static_cast<TSParser*>(parser);
+    TSTree* oldTree = result->m_impl ? result->m_impl->tree : nullptr;
+    if(!oldTree)
+    {
+        TSTree* tree = ts_parser_parse_string(p,
+                                              nullptr,
+                                              newText.data(),
+                                              static_cast<uint32_t>(newText.size()));
+        if(tree)
+        {
+            if(result->m_impl)
+            {
+                if(result->m_impl->tree)
+                    ts_tree_delete(result->m_impl->tree);
+                result->m_impl->tree = tree;
+            }
+            else
+                result->m_impl = new UsdParseResult::Impl(tree);
+        }
+        return;
+    }
+    TSTree* copy = ts_tree_copy(oldTree);
+    if(!copy)
+        return;
+    for(const AppliedEdit& ae : edits)
+    {
+        TSInputEdit edit = {};
+        edit.start_byte = ae.startByte;
+        edit.old_end_byte = ae.oldEndByte;
+        edit.new_end_byte = ae.newEndByte;
+        edit.start_point = {ae.startRow, ae.startColumn};
+        edit.old_end_point = {ae.oldEndRow, ae.oldEndColumn};
+        edit.new_end_point = {ae.newEndRow, ae.newEndColumn};
+        ts_tree_edit(copy, &edit);
+    }
+    TSTree* newTree =
+        ts_parser_parse_string(p, copy, newText.data(), static_cast<uint32_t>(newText.size()));
+    ts_tree_delete(copy);
+    if(!newTree)
+        return;
+    if(result->m_impl->tree)
+        ts_tree_delete(result->m_impl->tree);
+    result->m_impl->tree = newTree;
+}
+
+std::vector<UsdToken> getTokens(const UsdParseResult& result)
+{
+    std::vector<UsdToken> tokens;
+    if(!result.m_impl || !result.m_impl->tree)
+        return tokens;
+    TSNode root = ts_tree_root_node(result.m_impl->tree);
+    collectTokensRecursive(root, tokens);
+    return tokens;
+}
+
+std::vector<UsdDiagnostic> getDiagnostics(const UsdParseResult& result, const std::string& text)
+{
+    std::vector<UsdDiagnostic> diagnostics;
+    (void)text; /* optional: could include snippet in message */
+    if(!result.m_impl || !result.m_impl->tree)
+        return diagnostics;
+    TSNode root = ts_tree_root_node(result.m_impl->tree);
+    collectDiagnosticsRecursive(root, text, diagnostics);
+    return diagnostics;
 }

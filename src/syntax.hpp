@@ -1,7 +1,25 @@
 #pragma once
 
+#include "symbol.hpp"
+#include "text_utils.hpp"
 #include <cstddef>
 #include <string>
+#include <vector>
+
+/** A single token for semantic tokens / highlighting (range + LSP-like type string). */
+struct UsdToken
+{
+    TextRange range;
+    std::string type;
+};
+
+/** A single parse diagnostic (range + message + severity for LSP mapping). */
+struct UsdDiagnostic
+{
+    TextRange range;
+    std::string message;
+    int severity = 0; /* 0 = unknown, 1 = error, 2 = warning, etc. */
+};
 
 /**
  * Result of parsing USDA text with tree-sitter-usd.
@@ -43,7 +61,35 @@ private:
     Impl* m_impl = nullptr;
 
     friend UsdParseResult parseUsda(const std::string& text);
+    friend void incrementalParseUsda(UsdParseResult* result,
+                                     void* parser,
+                                     const std::string& newText,
+                                     const std::vector<AppliedEdit>& edits);
+    friend std::vector<UsdToken> getTokens(const UsdParseResult& result);
+    friend std::vector<UsdDiagnostic> getDiagnostics(const UsdParseResult& result,
+                                                     const std::string& text);
 };
 
 /** Parse USDA source text; returns a result holding the syntax tree (or invalid on failure). */
 UsdParseResult parseUsda(const std::string& text);
+
+/** Create a parser for incremental USDA parsing; caller must call deleteUsdaParser when done. */
+void* createUsdaParser();
+
+/** Release a parser created by createUsdaParser. */
+void deleteUsdaParser(void* parser);
+
+/**
+ * Update result with an incremental parse (newText, edits applied in order).
+ * If result has no tree yet, does a full parse. Parser must be from createUsdaParser.
+ */
+void incrementalParseUsda(UsdParseResult* result,
+                          void* parser,
+                          const std::string& newText,
+                          const std::vector<AppliedEdit>& edits);
+
+/** Collect tokens (range + type) from the syntax tree for highlighting / semantic tokens. */
+std::vector<UsdToken> getTokens(const UsdParseResult& result);
+
+/** Collect parse error diagnostics from ERROR / MISSING nodes. */
+std::vector<UsdDiagnostic> getDiagnostics(const UsdParseResult& result, const std::string& text);

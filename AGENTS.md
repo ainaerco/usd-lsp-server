@@ -10,7 +10,7 @@ Instructions for AI and automated agents contributing to this codebase.
 
 ## Layout
 
-- **Source:** Core library and server executable in `src/`. Headers next to implementation (e.g. `document.hpp`, `document.cpp`, `syntax.hpp`, `syntax.cpp`). The core library (`usd_lsp_core`) includes document, symbol, and syntax (tree-sitter-usd) and is linked by the server and tests.
+- **Source:** Core library and server executable in `src/`. Headers next to implementation. The core library (`usd_lsp_core`) includes document, symbol, syntax (tree-sitter-usd), and text_utils; linked by the server and tests.
 - **Tests:** In `tests/`. Executables `test_document`, `test_symbol`, `test_syntax` link to the core library and GTest.
 - **Fixtures:** Multi-line USDA snippets in `tests/fixtures/` as `.usda` files. Load from tests via paths relative to the test working directory (e.g. `fixtures/simple.usda`). Short one-line USDA can stay inline in test code.
 
@@ -33,9 +33,11 @@ Run clang-format and clang-tidy where available so new code adheres to these rul
 
 ## Current project state
 
-- **Tree-sitter-usd:** Integrated via [cmake/TreeSitterUsd.cmake](cmake/TreeSitterUsd.cmake) (FetchContent for tree-sitter core and [ColinKennedy/tree-sitter-usd](https://github.com/ColinKennedy/tree-sitter-usd)). Pre-generated parser only; no Node.js at build time.
-- **Syntax layer:** [src/syntax.hpp](src/syntax.hpp) and [src/syntax.cpp](src/syntax.cpp) expose `parseUsda(text)` and `UsdParseResult` (root type, children, error nodes, descendant queries). Tree-sitter C API is confined to the syntax implementation.
-- **Tests:** `test_document`, `test_symbol`, and `test_syntax` (valid fixture parse, prim_definition in tree, invalid input, empty input). Fixtures in `tests/fixtures/`; test working directory is `build/tests/`.
-- **License:** GPL-3.0 ([LICENSE](LICENSE)), with attribution to tree-sitter-usd (Copyright (C) 2023 Colin Kennedy). See README §9.
-- **OpenUSD:** Not yet integrated; no OpenUSD build or runtime dependency.
-- **Next steps:** Phase 1 remainder (incremental parse, tokens, basic diagnostics if desired); Phase 2 (symbol index: prim/property/relationship extraction, single-file go-to-definition and hover) builds on the current layout.
+- **Tree-sitter-usd:** Integrated via [cmake/TreeSitterUsd.cmake](cmake/TreeSitterUsd.cmake) (FetchContent). Pre-generated parser only; no Node.js at build time.
+- **Syntax:** [src/syntax.hpp](src/syntax.hpp) / [src/syntax.cpp](src/syntax.cpp): `parseUsda(text)`, `UsdParseResult`, `createUsdaParser`/`deleteUsdaParser`, `incrementalParseUsda(result*, parser, newText, appliedEdits)`, `getTokens(result)`, `getDiagnostics(result, text)`. Tree-sitter C API confined to syntax impl.
+- **Text utils:** [src/text_utils.hpp](src/text_utils.hpp) / [src/text_utils.cpp](src/text_utils.cpp): `positionToOffset`, `offsetToPoint`, `applyEdits(oldText, edits)` → `(newText, vector<AppliedEdit>)`. `TextEdit`, `AppliedEdit` for LSP-style edits and tree-sitter edit descriptors.
+- **Document:** [src/document.hpp](src/document.hpp) / [src/document.cpp](src/document.cpp): holds `m_text`, `m_path`, parser, and `UsdParseResult`. `setText`, `applyEdits(edits)`, `getParseResult()` (lazy/incremental parse). Move-only; destructor frees parser.
+- **Tests:** `test_document`, `test_symbol`, `test_syntax` (parse, incremental parse, tokens, diagnostics). Fixtures in `tests/fixtures/`; test cwd is `build/tests/`.
+- **License:** GPL-3.0 ([LICENSE](LICENSE)); tree-sitter-usd attribution in README §9.
+- **OpenUSD:** Not integrated.
+- **Next steps:** Phase 2 — symbol index (prim/property/relationship extraction), single-file go-to-definition and hover.

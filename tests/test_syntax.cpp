@@ -53,3 +53,55 @@ TEST(Syntax, EmptyInput_NoCrash_DefinedBehavior)
         EXPECT_EQ(result.rootChildCount(), 0u);
     }
 }
+
+TEST(Syntax, GetTokens_ReturnsNonEmpty)
+{
+    std::string text = readFile("fixtures/simple.usda");
+    ASSERT_FALSE(text.empty());
+    UsdParseResult result = parseUsda(text);
+    ASSERT_TRUE(result.valid());
+    std::vector<UsdToken> tokens = getTokens(result);
+    EXPECT_FALSE(tokens.empty()) << "valid USDA should yield at least one token";
+}
+
+TEST(Syntax, GetTokens_ContainsKeywordAndString)
+{
+    std::string text = readFile("fixtures/simple.usda");
+    ASSERT_FALSE(text.empty());
+    UsdParseResult result = parseUsda(text);
+    ASSERT_TRUE(result.valid());
+    std::vector<UsdToken> tokens = getTokens(result);
+    bool hasKeyword = false;
+    bool hasString = false;
+    for(const UsdToken& t : tokens)
+    {
+        if(t.type == "keyword")
+            hasKeyword = true;
+        if(t.type == "string")
+            hasString = true;
+    }
+    EXPECT_TRUE(hasKeyword) << "tokens should include keyword (e.g. def)";
+    EXPECT_TRUE(hasString) << "tokens should include string (e.g. \"Root\")";
+}
+
+TEST(Syntax, GetDiagnostics_ValidInput_NoErrors)
+{
+    std::string text = readFile("fixtures/simple.usda");
+    ASSERT_FALSE(text.empty());
+    UsdParseResult result = parseUsda(text);
+    ASSERT_TRUE(result.valid());
+    std::vector<UsdDiagnostic> diags = getDiagnostics(result, text);
+    EXPECT_TRUE(diags.empty()) << "valid USDA should produce no parse-error diagnostics";
+}
+
+TEST(Syntax, GetDiagnostics_InvalidInput_HasError)
+{
+    std::string text = "def \"unclosed {";
+    UsdParseResult result = parseUsda(text);
+    ASSERT_TRUE(result.valid());
+    ASSERT_TRUE(result.hasErrorNode());
+    std::vector<UsdDiagnostic> diags = getDiagnostics(result, text);
+    EXPECT_FALSE(diags.empty()) << "invalid input should produce at least one diagnostic";
+    EXPECT_GE(diags[0].severity, 1);
+    EXPECT_FALSE(diags[0].message.empty());
+}
