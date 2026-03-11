@@ -1,0 +1,35 @@
+# Tree-sitter core and tree-sitter-usd (no CMake in upstream; we build from source layout)
+
+include(FetchContent)
+
+FetchContent_Declare(
+    tree-sitter
+    GIT_REPOSITORY https://github.com/tree-sitter/tree-sitter.git
+    GIT_TAG v0.22.5
+)
+FetchContent_Declare(
+    tree-sitter-usd
+    GIT_REPOSITORY https://github.com/ColinKennedy/tree-sitter-usd.git
+    GIT_TAG v0.6.0
+)
+
+FetchContent_Populate(tree-sitter)
+FetchContent_Populate(tree-sitter-usd)
+
+# Tree-sitter core: C library from lib/src (exclude wasm for portability)
+file(GLOB TREE_SITTER_SRCS "${tree-sitter_SOURCE_DIR}/lib/src/*.c")
+list(FILTER TREE_SITTER_SRCS EXCLUDE REGEX "wasm_store\\.c$")
+
+add_library(tree-sitter-core STATIC ${TREE_SITTER_SRCS})
+target_include_directories(tree-sitter-core PUBLIC "${tree-sitter_SOURCE_DIR}/lib/include")
+set_target_properties(tree-sitter-core PROPERTIES C_STANDARD 11)
+
+# Tree-sitter-usd: pre-generated parser only
+add_library(tree-sitter-usd STATIC "${tree-sitter-usd_SOURCE_DIR}/src/parser.c")
+target_include_directories(tree-sitter-usd
+    PUBLIC
+        "${tree-sitter-usd_SOURCE_DIR}/src"
+        "${tree-sitter_SOURCE_DIR}/lib/include"
+)
+target_link_libraries(tree-sitter-usd PUBLIC tree-sitter-core)
+set_target_properties(tree-sitter-usd PROPERTIES C_STANDARD 11)

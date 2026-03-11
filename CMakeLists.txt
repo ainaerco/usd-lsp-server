@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(usd-lsp-server LANGUAGES CXX)
+project(usd-lsp-server LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -12,6 +12,8 @@ FetchContent_Declare(
 )
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(Googletest)
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/TreeSitterUsd.cmake)
 
 enable_testing()
 

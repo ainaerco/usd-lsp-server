@@ -14,6 +14,7 @@ A Language Server Protocol (LSP) server for **USDA editing** with **VS Code** an
 6. [Implementation Plan](#6-implementation-plan)
 7. [Tree-Sitter Grammar](#7-tree-sitter-grammar)
 8. [Future Features](#8-future-features)
+9. [License](#9-license)
 
 ---
 
@@ -699,3 +700,11 @@ module.exports = grammar({
 - Shader network validation
 - Asset dependency graph
 - Stage composition preview
+
+---
+
+## 9. License
+
+This project is licensed under the **GNU General Public License v3.0** (GPL-3.0). See [LICENSE](LICENSE) for the full text.
+
+It uses the [tree-sitter-usd](https://github.com/ColinKennedy/tree-sitter-usd) parser (Copyright (C) 2023 Colin Kennedy), which is also licensed under GPL-3.0.
