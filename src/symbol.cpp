@@ -40,6 +40,11 @@ const std::string& PrimSymbol::typeName() const
     return m_typeName;
 }
 
+std::optional<TextRange> PrimSymbol::typeNameRange() const
+{
+    return m_typeNameRange;
+}
+
 void PrimSymbol::setPrimPath(std::string primPath)
 {
     m_primPath = std::move(primPath);
@@ -85,6 +90,11 @@ std::optional<TextRange> PrimSymbol::appliedAPISchemaRange(std::size_t index) co
 void PrimSymbol::setAppliedAPISchemaRanges(std::vector<TextRange> ranges)
 {
     m_appliedAPISchemaRanges = std::move(ranges);
+}
+
+void PrimSymbol::setTypeNameRange(std::optional<TextRange> typeNameRange)
+{
+    m_typeNameRange = typeNameRange;
 }
 
 PropertySymbol::PropertySymbol(std::string primPath,

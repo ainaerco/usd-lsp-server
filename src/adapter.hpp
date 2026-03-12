@@ -28,6 +28,12 @@ std::optional<std::string> getAssetInfo(const std::string& assetPath,
 /** Schema/type documentation for hover (e.g. typeName "Sphere" -> UsdGeomSphere docs). */
 std::optional<std::string> getSchemaDocs(const std::string& typeName);
 
+/**
+ * True if the given type name is a registered concrete or API prim type in USD.
+ * Used for diagnostics (unknown prim type). Stub adapter returns true (no validation).
+ */
+bool isRegisteredPrimType(const std::string& typeName);
+
 /** Attribute documentation for a prim type and attribute name (hover and future autocomplete). */
 std::optional<std::string> getAttributeDocs(const std::string& primTypeName,
                                             const std::string& attributeName);

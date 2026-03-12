@@ -117,6 +117,19 @@ std::optional<std::string> getSchemaDocs(const std::string& typeName)
     return out.str();
 }
 
+bool isRegisteredPrimType(const std::string& typeName)
+{
+    if(typeName.empty())
+        return false;
+    const pxr::UsdSchemaRegistry& reg = getRegistry();
+    pxr::TfToken token(typeName);
+    if(reg.FindConcretePrimDefinition(token))
+        return true;
+    if(reg.FindAppliedAPIPrimDefinition(token))
+        return true;
+    return false;
+}
+
 std::optional<std::string> getAttributeDocs(const std::string& primTypeName,
                                             const std::string& attributeName)
 {

@@ -328,6 +328,7 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
     {
         std::string specifier;
         std::string typeName;
+        TSNode typeNameNode = {};
         std::string name;
         TSNode metadataNode = TSNode{};
         std::vector<TSNode> blockNodes;
@@ -344,7 +345,10 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                 if(id == "def" || id == "over" || id == "class")
                     specifier = std::move(id);
                 else
+                {
                     typeName = std::move(id); /* Schema type (e.g. Sphere) */
+                    typeNameNode = child;
+                }
             }
             else if(std::strcmp(childType, "prim_type") == 0)
             {
@@ -378,6 +382,10 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                 prim.setAppliedAPISchemaRanges(std::move(apiSchemaRanges));
             }
         }
+
+        if(!ts_node_is_null(typeNameNode))
+            prim.setTypeNameRange(nodeToTextRange(typeNameNode));
+
         out.prims.push_back(std::move(prim));
         for(TSNode blockNode : blockNodes)
         {

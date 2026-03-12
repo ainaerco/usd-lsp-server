@@ -27,6 +27,11 @@ std::optional<std::string> getSchemaDocs(const std::string& /*typeName*/)
     return std::nullopt;
 }
 
+bool isRegisteredPrimType(const std::string& /*typeName*/)
+{
+    return true; /* Stub: no USD schema; skip unknown-type diagnostics. */
+}
+
 std::optional<std::string> getAttributeDocs(const std::string& /*primTypeName*/,
                                             const std::string& /*attributeName*/)
 {

@@ -320,3 +320,40 @@ TEST(Diagnostics, GetDocumentDiagnostics_ApiSchemaValid_NoSchemaDiagnostics)
             << d.message;
     }
 }
+
+TEST(Diagnostics, GetDocumentDiagnostics_UnknownPrimType_ReportsWhenAdapterValidates)
+{
+    const char* usda = R"usda(
+def Bla "Root"
+{
+}
+)usda";
+    Document doc(usda, "scene.usda");
+    doc.getParseResult();
+    std::vector<LspDiagnostic> diags = getDocumentDiagnostics(doc);
+    /* When adapter is real USD (provides schema), "Bla" is unknown and should be reported. */
+    std::optional<std::string> expectedRadius = getAttributeExpectedType("Sphere", "radius");
+    if(expectedRadius.has_value())
+    {
+        bool found = false;
+        for(const LspDiagnostic& d : diags)
+        {
+            if(d.message.find("not a registered prim type") != std::string::npos &&
+               d.message.find("Bla") != std::string::npos)
+            {
+                found = true;
+                EXPECT_EQ(d.severity, 2) << "unknown prim type is Warning";
+                break;
+            }
+        }
+        ASSERT_TRUE(found) << "Expected diagnostic for unknown prim type 'Bla' when using USD "
+                              "adapter. Got "
+                           << diags.size() << " diagnostics.";
+    }
+    else
+    {
+        for(const LspDiagnostic& d : diags)
+            EXPECT_TRUE(d.message.find("not a registered prim type") == std::string::npos)
+                << "stub adapter should not produce unknown prim type diagnostics";
+    }
+}

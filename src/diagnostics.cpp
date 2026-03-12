@@ -22,9 +22,24 @@ std::vector<LspDiagnostic> getDocumentDiagnostics(const Document& doc)
         out.push_back(std::move(lsp));
     }
 
+    /* Schema diagnostics: unknown prim type. */
+    DocumentSymbols syms = doc.getSymbols();
+    for(const PrimSymbol& prim : syms.prims)
+    {
+        const std::string& typeName = prim.typeName();
+        if(typeName.empty())
+            continue;
+        if(isRegisteredPrimType(typeName))
+            continue;
+        LspDiagnostic lsp;
+        lsp.range = prim.typeNameRange().value_or(prim.range());
+        lsp.message = "'" + typeName + "' is not a registered prim type in USD";
+        lsp.severity = 2; /* Warning */
+        out.push_back(std::move(lsp));
+    }
+
     /* Schema diagnostics: attribute type mismatch with prim class definition (concrete + applied
      * API). */
-    DocumentSymbols syms = doc.getSymbols();
     for(const PropertySymbol& prop : syms.properties)
     {
         const std::string& primPath = prop.primPath();

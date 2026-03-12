@@ -331,7 +331,7 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
                 {
                     if(!h.contents.empty())
                         h.contents += "\n\n";
-                    h.contents += "**Class:** " + definingSchema;
+                    h.contents += "**Schema:** " + definingSchema;
                 }
                 if(attrDocs.has_value() && !attrDocs->empty())
                 {
@@ -392,7 +392,7 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
                 {
                     if(!h.contents.empty())
                         h.contents += "\n\n";
-                    h.contents += "**Class:** " + definingSchema;
+                    h.contents += "**Schema:** " + definingSchema;
                 }
                 if(relDocs.has_value() && !relDocs->empty())
                 {

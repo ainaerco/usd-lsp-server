@@ -34,6 +34,8 @@ public:
     /** Source range for the i-th applied API schema entry (for diagnostics). nullopt if index out
      * of range. */
     std::optional<TextRange> appliedAPISchemaRange(std::size_t index) const;
+    /** Range of the type name token in source (e.g. "Bla" in `def Bla "Root" {}`). */
+    std::optional<TextRange> typeNameRange() const;
 
     void setPrimPath(std::string primPath);
     void setFile(std::string file);
@@ -42,6 +44,7 @@ public:
     void setTypeName(std::string typeName);
     void setAppliedAPISchemas(std::vector<std::string> appliedAPISchemas);
     void setAppliedAPISchemaRanges(std::vector<TextRange> ranges);
+    void setTypeNameRange(std::optional<TextRange> typeNameRange);
 
 private:
     std::string m_primPath;
@@ -49,6 +52,7 @@ private:
     TextRange m_range;
     std::string m_specifier;
     std::string m_typeName;
+    std::optional<TextRange> m_typeNameRange;
     std::vector<std::string> m_appliedAPISchemas;
     std::vector<TextRange> m_appliedAPISchemaRanges;
 };
