@@ -139,8 +139,8 @@ TEST(Syntax, GetNodeAtOffset_ReturnsExpected)
 }
 
 /** Token types in LSP semantic token legend (must match lsp.cpp g_semanticTokenTypes). */
-static const char* const kSemanticTokenTypes[] = {
-    "keyword", "comment", "string", "variable", "type", "number", "property"};
+static const char* const kSemanticTokenTypes[] =
+    {"keyword", "comment", "string", "variable", "type", "number", "property"};
 
 TEST(Syntax, GetTokens_TypesInLegend)
 {
@@ -165,6 +165,22 @@ TEST(Syntax, GetTokens_TypesInLegend)
         EXPECT_TRUE(inLegend) << "token type \"" << t.type
                               << "\" must be in LSP semantic token legend";
     }
+}
+
+TEST(Syntax, GetAssetPathNodes_FindsAssetPathInAttribute)
+{
+    std::string text = R"usda(
+def "Root"
+{
+    asset inputs:file = @other.usda@
+}
+)usda";
+    UsdParseResult result = parseUsda(text);
+    ASSERT_TRUE(result.valid());
+    std::vector<std::pair<TextRange, std::string>> nodes = getAssetPathNodes(result, text);
+    EXPECT_GE(nodes.size(), 1u) << "should find at least one asset_path node";
+    if(!nodes.empty())
+        EXPECT_EQ(nodes[0].second, "other.usda");
 }
 
 TEST(Syntax, GetTokens_SingleLineRanges)

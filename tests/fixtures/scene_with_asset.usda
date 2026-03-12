@@ -1,0 +1,7 @@
+#usda 1.0
+# Anchor fixture: references asset_info.usda (same directory)
+def "Scene" (
+    references = @asset_info.usda@
+)
+{
+}

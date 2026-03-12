@@ -1,0 +1,5 @@
+# Use the CMake-generated compilation database from the build directory.
+# Run: cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON [-DUSE_OPENUSD=ON]
+# Then build so compile_commands.json is up to date.
+CompileFlags:
+  CompilationDatabase: build

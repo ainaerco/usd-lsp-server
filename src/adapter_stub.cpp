@@ -1,8 +1,25 @@
 #include "adapter.hpp"
+#include <filesystem>
 
-std::optional<std::string> resolveAssetPath(const std::string& /*assetPath*/)
+std::optional<std::string> resolveAssetPath(const std::string& assetPath,
+                                            const std::string& anchorFilePath)
 {
-    return std::nullopt;
+    if(assetPath.empty())
+        return std::nullopt;
+    std::filesystem::path anchor(anchorFilePath);
+    std::filesystem::path base =
+        anchor.has_parent_path() ? anchor.parent_path() : std::filesystem::current_path();
+    std::filesystem::path resolved = (base / assetPath).lexically_normal();
+    return resolved.string();
+}
+
+std::optional<std::string> getAssetInfo(const std::string& assetPath,
+                                        const std::string& anchorFilePath)
+{
+    std::optional<std::string> resolved = resolveAssetPath(assetPath, anchorFilePath);
+    if(!resolved.has_value())
+        return std::nullopt;
+    return "Resolved: " + *resolved;
 }
 
 std::optional<std::string> getSchemaDocs(const std::string& /*typeName*/)

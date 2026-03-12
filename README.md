@@ -47,7 +47,7 @@ Without a preset, you can still pass the vcpkg toolchain and options manually; `
 
 ### Editor integration (VS Code)
 
-A **VS Code extension** in [vscode-extension/](vscode-extension/) starts the LSP server and provides semantic code highlighting, go-to-definition, and hover for `.usda` files. Build the C++ server first (see above), then from the repo root press **F5** (Run Extension) to launch a Development Host with the extension, or see [vscode-extension/README.md](vscode-extension/README.md) for packaging and settings. Semantic highlighting is driven by the server’s `textDocument/semanticTokens`; enable **Editor: Semantic Highlighting** in VS Code to see it.
+A **VS Code extension** in [vscode-extension/](vscode-extension/) starts the LSP server and provides semantic code highlighting, go-to-definition (prims, properties, and asset paths: references, payloads, sublayers), go-to-type-definition and find-references for asset paths, and hover for `.usda` files. Build the C++ server first (see above), then from the repo root press **F5** (Run Extension) to launch a Development Host with the extension, or see [vscode-extension/README.md](vscode-extension/README.md) for packaging and settings. Semantic highlighting is driven by the server’s `textDocument/semanticTokens`; enable **Editor: Semantic Highlighting** in VS Code to see it.
 
 ---
 

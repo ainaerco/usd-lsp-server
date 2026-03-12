@@ -1,9 +1,12 @@
 // Only this file may include OpenUSD/USD headers. No other source in the project may do so.
 #include "adapter.hpp"
+#include <filesystem>
 #include <pxr/base/tf/token.h>
 #include <pxr/usd/ar/ar.h>
+#include <pxr/usd/ar/assetInfo.h>
 #include <pxr/usd/ar/resolvedPath.h>
 #include <pxr/usd/ar/resolver.h>
+#include <pxr/usd/ar/resolverContextBinder.h>
 #include <pxr/usd/sdr/registry.h>
 #include <pxr/usd/usd/primDefinition.h>
 #include <pxr/usd/usd/schemaRegistry.h>
@@ -17,13 +20,55 @@ const pxr::UsdSchemaRegistry& getRegistry()
 }
 } // namespace
 
-std::optional<std::string> resolveAssetPath(const std::string& assetPath)
+namespace
 {
+std::string toAbsoluteAnchor(const std::string& anchorFilePath)
+{
+    std::filesystem::path p(anchorFilePath);
+    if(p.is_absolute())
+        return p.lexically_normal().string();
+    return (std::filesystem::current_path() / p).lexically_normal().string();
+}
+} // namespace
+
+std::optional<std::string> resolveAssetPath(const std::string& assetPath,
+                                            const std::string& anchorFilePath)
+{
+    if(assetPath.empty())
+        return std::nullopt;
+    std::string anchor = toAbsoluteAnchor(anchorFilePath);
     pxr::ArResolver& resolver = pxr::ArGetResolver();
+    pxr::ArResolverContext ctx = resolver.CreateDefaultContextForAsset(anchor);
+    pxr::ArResolverContextBinder binder(ctx);
+    pxr::ArResolvedPath resolved = resolver.Resolve(assetPath);
+    if(!resolved.IsEmpty())
+        return resolved.GetPathString();
+    // Resolver may return empty for non-existent assets; fallback to path relative to anchor
+    std::filesystem::path base = std::filesystem::path(anchor).parent_path();
+    std::filesystem::path combined = (base / assetPath).lexically_normal();
+    return std::filesystem::absolute(combined).string();
+}
+
+std::optional<std::string> getAssetInfo(const std::string& assetPath,
+                                        const std::string& anchorFilePath)
+{
+    if(assetPath.empty())
+        return std::nullopt;
+    std::string anchor = toAbsoluteAnchor(anchorFilePath);
+    pxr::ArResolver& resolver = pxr::ArGetResolver();
+    pxr::ArResolverContext ctx = resolver.CreateDefaultContextForAsset(anchor);
+    pxr::ArResolverContextBinder binder(ctx);
     pxr::ArResolvedPath resolved = resolver.Resolve(assetPath);
     if(resolved.IsEmpty())
         return std::nullopt;
-    return resolved.GetPathString();
+    pxr::ArAssetInfo info = resolver.GetAssetInfo(assetPath, resolved);
+    std::ostringstream out;
+    out << "Resolved: " << resolved.GetPathString();
+    if(!info.version.empty())
+        out << "\nVersion: " << info.version;
+    if(!info.assetName.empty())
+        out << "\nAsset: " << info.assetName;
+    return out.str();
 }
 
 std::optional<std::string> getSchemaDocs(const std::string& typeName)

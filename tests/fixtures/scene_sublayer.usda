@@ -1,0 +1,6 @@
+#usda 1.0
+# Anchor in fixtures/ with sublayer in subfolder (for definition/resolve tests)
+(
+    subLayers = [@subfolder/ref.usda@]
+)
+def "Root" {}

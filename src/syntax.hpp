@@ -4,6 +4,7 @@
 #include "text_utils.hpp"
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 /** A single token for semantic tokens / highlighting (range + LSP-like type string). */
@@ -75,6 +76,8 @@ private:
     friend NodeAtOffset getNodeAtOffset(const UsdParseResult& result,
                                         const std::string& text,
                                         std::size_t byteOffset);
+    friend std::vector<std::pair<TextRange, std::string>>
+    getAssetPathNodes(const UsdParseResult& result, const std::string& text);
 };
 
 /** Smallest node at a byte offset (type + range). Empty type if none. */
@@ -127,3 +130,10 @@ DocumentSymbols extractSymbols(const UsdParseResult& result,
 NodeAtOffset getNodeAtOffset(const UsdParseResult& result,
                              const std::string& text,
                              std::size_t byteOffset);
+
+/**
+ * Collect all asset_path nodes (range + raw path between @ and @).
+ * Used for find-references.
+ */
+std::vector<std::pair<TextRange, std::string>> getAssetPathNodes(const UsdParseResult& result,
+                                                                 const std::string& text);

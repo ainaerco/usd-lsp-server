@@ -152,6 +152,24 @@ std::string nodeText(TSNode node, const std::string& text)
     return text.substr(static_cast<std::size_t>(start), static_cast<std::size_t>(end - start));
 }
 
+void collectAssetPathNodesRecursive(TSNode node,
+                                    const std::string& text,
+                                    std::vector<std::pair<TextRange, std::string>>& out)
+{
+    const char* type = ts_node_type(node);
+    if(type && std::strcmp(type, "asset_path") == 0)
+    {
+        std::string raw = nodeText(node, text);
+        if(raw.size() >= 2 && raw.front() == '@' && raw.back() == '@')
+            raw = raw.substr(1, raw.size() - 2);
+        out.emplace_back(nodeToTextRange(node), std::move(raw));
+        return;
+    }
+    const uint32_t n = ts_node_child_count(node);
+    for(uint32_t i = 0; i < n; ++i)
+        collectAssetPathNodesRecursive(ts_node_child(node, i), text, out);
+}
+
 void extractPrimsAndPropertiesRecursive(TSNode node,
                                         const std::string& text,
                                         const std::string& filePath,
@@ -561,4 +579,15 @@ NodeAtOffset getNodeAtOffset(const UsdParseResult& result,
     no.range.endLine = static_cast<int>(end.row);
     no.range.endColumn = static_cast<int>(end.column);
     return no;
+}
+
+std::vector<std::pair<TextRange, std::string>> getAssetPathNodes(const UsdParseResult& result,
+                                                                 const std::string& text)
+{
+    std::vector<std::pair<TextRange, std::string>> out;
+    if(!result.m_impl || !result.m_impl->tree)
+        return out;
+    TSNode root = ts_tree_root_node(result.m_impl->tree);
+    collectAssetPathNodesRecursive(root, text, out);
+    return out;
 }

@@ -39,5 +39,8 @@ FetchContent_Declare(
 set(JSON_BuildTests OFF CACHE BOOL "")
 FetchContent_MakeAvailable(json)
 
+add_library(uri_utils STATIC uri_utils.cpp)
+target_include_directories(uri_utils PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
 add_executable(usd-lsp-server main.cpp lsp.cpp)
-target_link_libraries(usd-lsp-server PRIVATE usd_lsp_core nlohmann_json::nlohmann_json)
+target_link_libraries(usd-lsp-server PRIVATE usd_lsp_core uri_utils nlohmann_json::nlohmann_json)

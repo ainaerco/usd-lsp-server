@@ -42,6 +42,47 @@ std::optional<Location> resolveDefinition(const Document& doc, int line, int col
     if(!node.valid())
         return std::nullopt;
     DocumentSymbols syms = doc.getSymbols();
+    if(node.nodeType == "asset_path")
+    {
+        std::string pathStr = nodeTextAtRange(text, node.range);
+        if(pathStr.size() >= 2 && pathStr.front() == '@' && pathStr.back() == '@')
+            pathStr = pathStr.substr(1, pathStr.size() - 2);
+        if(pathStr.empty())
+            return std::nullopt;
+        std::optional<std::string> resolved = resolveAssetPath(pathStr, doc.path());
+        if(!resolved.has_value())
+            return std::nullopt;
+        Location loc;
+        loc.file = *resolved;
+        loc.range.startLine = 0;
+        loc.range.startColumn = 0;
+        loc.range.endLine = 0;
+        loc.range.endColumn = 0;
+        return loc;
+    }
+    {
+        std::vector<std::pair<TextRange, std::string>> assetNodes =
+            getAssetPathNodes(doc.getParseResult(), text);
+        for(const auto& np : assetNodes)
+        {
+            if(positionInRange(line, column, np.first))
+            {
+                std::string pathStr = np.second;
+                if(pathStr.empty())
+                    return std::nullopt;
+                std::optional<std::string> resolved = resolveAssetPath(pathStr, doc.path());
+                if(!resolved.has_value())
+                    return std::nullopt;
+                Location loc;
+                loc.file = *resolved;
+                loc.range.startLine = 0;
+                loc.range.startColumn = 0;
+                loc.range.endLine = 0;
+                loc.range.endColumn = 0;
+                return loc;
+            }
+        }
+    }
     if(node.nodeType == "prim_path")
     {
         std::string pathStr = nodeTextAtRange(text, node.range);
@@ -101,6 +142,56 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
     NodeAtOffset node = getNodeAtOffset(doc.getParseResult(), text, offset);
     if(!node.valid())
         return std::nullopt;
+    if(node.nodeType == "asset_path")
+    {
+        std::string pathStr = nodeTextAtRange(text, node.range);
+        if(pathStr.size() >= 2 && pathStr.front() == '@' && pathStr.back() == '@')
+            pathStr = pathStr.substr(1, pathStr.size() - 2);
+        if(!pathStr.empty())
+        {
+            std::optional<std::string> info = getAssetInfo(pathStr, doc.path());
+            if(info.has_value() && !info->empty())
+            {
+                HoverInfo h;
+                h.range = node.range;
+                h.contents = "Asset `" + pathStr + "`\n\n" + *info;
+                return h;
+            }
+        }
+        HoverInfo h;
+        h.range = node.range;
+        h.contents = "Asset `" + pathStr + "`";
+        return h;
+    }
+    /* Fallback: getNodeAtOffset may return a child of an asset_path (e.g. string content)
+     * rather than the asset_path node itself. Search all asset path nodes and show hover
+     * when the cursor is inside any of them, so behavior matches resolveDefinition. */
+    {
+        std::vector<std::pair<TextRange, std::string>> assetNodes =
+            getAssetPathNodes(doc.getParseResult(), text);
+        for(const auto& np : assetNodes)
+        {
+            if(positionInRange(line, column, np.first))
+            {
+                std::string pathStr = np.second;
+                if(!pathStr.empty())
+                {
+                    std::optional<std::string> info = getAssetInfo(pathStr, doc.path());
+                    if(info.has_value() && !info->empty())
+                    {
+                        HoverInfo h;
+                        h.range = np.first;
+                        h.contents = "Asset `" + pathStr + "`\n\n" + *info;
+                        return h;
+                    }
+                }
+                HoverInfo h;
+                h.range = np.first;
+                h.contents = "Asset `" + pathStr + "`";
+                return h;
+            }
+        }
+    }
     DocumentSymbols syms = doc.getSymbols();
     if(node.nodeType == "prim_path")
     {
@@ -216,4 +307,74 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
         }
     }
     return std::nullopt;
+}
+
+std::vector<Location>
+resolveReferences(const std::vector<std::pair<std::string, const Document*>>& documents,
+                  const std::string& currentDocPath,
+                  int line,
+                  int column)
+{
+    std::vector<Location> out;
+    const Document* currentDoc = nullptr;
+    for(const auto& p : documents)
+    {
+        if(p.first == currentDocPath)
+        {
+            currentDoc = p.second;
+            break;
+        }
+    }
+    if(!currentDoc)
+        return out;
+    const std::string& text = currentDoc->text();
+    std::string pathStr;
+    std::size_t offset = positionToOffset(text, line, column);
+    NodeAtOffset node = getNodeAtOffset(currentDoc->getParseResult(), text, offset);
+    if(node.valid() && node.nodeType == "asset_path")
+    {
+        std::string raw = nodeTextAtRange(text, node.range);
+        if(raw.size() >= 2 && raw.front() == '@' && raw.back() == '@')
+            pathStr = raw.substr(1, raw.size() - 2);
+    }
+    if(pathStr.empty())
+    {
+        std::vector<std::pair<TextRange, std::string>> assetNodes =
+            getAssetPathNodes(currentDoc->getParseResult(), text);
+        for(const auto& np : assetNodes)
+        {
+            if(positionInRange(line, column, np.first))
+            {
+                pathStr = np.second;
+                break;
+            }
+        }
+    }
+    if(pathStr.empty())
+        return out;
+    std::optional<std::string> targetResolved = resolveAssetPath(pathStr, currentDocPath);
+    if(!targetResolved.has_value())
+        return out;
+    const std::string& target = *targetResolved;
+    for(const auto& p : documents)
+    {
+        const std::string& docPath = p.first;
+        const Document* doc = p.second;
+        if(!doc)
+            continue;
+        std::vector<std::pair<TextRange, std::string>> nodes =
+            getAssetPathNodes(doc->getParseResult(), doc->text());
+        for(const auto& np : nodes)
+        {
+            std::optional<std::string> resolved = resolveAssetPath(np.second, docPath);
+            if(resolved.has_value() && *resolved == target)
+            {
+                Location loc;
+                loc.file = docPath;
+                loc.range = np.first;
+                out.push_back(loc);
+            }
+        }
+    }
+    return out;
 }

@@ -1,8 +1,11 @@
 #include "lsp.hpp"
+#include "adapter.hpp"
 #include "document.hpp"
 #include "navigation.hpp"
 #include "syntax.hpp"
+#include "uri_utils.hpp"
 #include <cctype>
+#include <filesystem>
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <sstream>
@@ -11,8 +14,8 @@
 using json = nlohmann::json;
 
 /** Semantic token types; index in this array is the tokenType in LSP encoding. */
-static const char* const g_semanticTokenTypes[] = {
-    "keyword", "comment", "string", "variable", "type", "number", "property"};
+static const char* const g_semanticTokenTypes[] =
+    {"keyword", "comment", "string", "variable", "type", "number", "property"};
 static const std::size_t g_semanticTokenTypeCount =
     sizeof(g_semanticTokenTypes) / sizeof(g_semanticTokenTypes[0]);
 
@@ -20,7 +23,8 @@ namespace
 {
 std::unordered_map<std::string, Document> g_documents;
 
-/** Normalize file URI for use as map key so lookup succeeds regardless of client casing (e.g. E:/ vs e:/). */
+/** Normalize file URI for use as map key so lookup succeeds regardless of client casing (e.g. E:/
+ * vs e:/). */
 std::string normalizeDocUri(const std::string& uri)
 {
     const char prefix[] = "file://";
@@ -39,30 +43,6 @@ std::string normalizeDocUri(const std::string& uri)
         out.pop_back(); /* file:///E:/ not file:////E:/ */
     out += path;
     return out;
-}
-
-std::string uriToPath(const std::string& uri)
-{
-    const char prefix[] = "file://";
-    if(uri.size() > sizeof(prefix) - 1 && uri.compare(0, sizeof(prefix) - 1, prefix) == 0)
-    {
-        std::string path = uri.substr(sizeof(prefix) - 1);
-        while(!path.empty() && path.front() == '/')
-            path.erase(0, 1);
-        return path;
-    }
-    return uri;
-}
-
-std::string pathToUri(const std::string& path)
-{
-    if(path.empty())
-        return "file://";
-    std::string u = "file://";
-    if(path.size() >= 2 && path[1] == ':')
-        u += "/";
-    u += path;
-    return u;
 }
 
 bool readHeaderLine(std::istream& in, std::string& key, std::string& value)
@@ -128,8 +108,17 @@ void sendError(std::ostream& out, int code, const std::string& message, int id)
 
 json locationToLsp(const std::string& file, const TextRange& range)
 {
+    /* Ensure absolute path so client never concatenates workspace + path. */
+    std::string pathForUri = file;
+    if(!file.empty())
+    {
+        std::filesystem::path p(file);
+        if(!p.is_absolute())
+            p = std::filesystem::absolute(p);
+        pathForUri = p.string();
+    }
     json j;
-    j["uri"] = pathToUri(file);
+    j["uri"] = pathToUri(pathForUri);
     j["range"]["start"]["line"] = range.startLine;
     j["range"]["start"]["character"] = range.startColumn;
     j["range"]["end"]["line"] = range.endLine;
@@ -157,9 +146,7 @@ json encodeSemanticTokens(const std::vector<UsdToken>& tokens)
             continue; /* LSP semantic tokens are single-line; skip multiline */
         int line = t.range.startLine;
         int startChar = t.range.startColumn;
-        int length = (t.range.endLine == line)
-                        ? (t.range.endColumn - t.range.startColumn)
-                        : 0;
+        int length = (t.range.endLine == line) ? (t.range.endColumn - t.range.startColumn) : 0;
         if(length <= 0)
             continue;
         int deltaLine = line - prevLine;
@@ -176,8 +163,14 @@ json encodeSemanticTokens(const std::vector<UsdToken>& tokens)
     return json::object({{"data", data}});
 }
 
-bool rangeOverlaps(int startLine, int startCol, int endLine, int endCol,
-                   int rangeStartLine, int rangeStartCol, int rangeEndLine, int rangeEndCol)
+bool rangeOverlaps(int startLine,
+                   int startCol,
+                   int endLine,
+                   int endCol,
+                   int rangeStartLine,
+                   int rangeStartCol,
+                   int rangeEndLine,
+                   int rangeEndCol)
 {
     if(endLine < rangeStartLine || startLine > rangeEndLine)
         return false;
@@ -192,6 +185,9 @@ json handleInitialize(int id)
 {
     json result;
     result["capabilities"]["definitionProvider"] = true;
+    result["capabilities"]["typeDefinitionProvider"] = true;
+    result["capabilities"]["referencesProvider"] = true;
+    result["capabilities"]["documentLinkProvider"] = json::object();
     result["capabilities"]["hoverProvider"] = true;
     result["capabilities"]["textDocumentSync"] = 2;
     json legendTypes = json::array();
@@ -265,6 +261,69 @@ json handleDefinition(const json& params)
     return locationToLsp(loc->file, loc->range);
 }
 
+json handleTypeDefinition(const json& params)
+{
+    return handleDefinition(params);
+}
+
+json handleReferences(const json& params)
+{
+    std::string uri = params["textDocument"]["uri"].get<std::string>();
+    std::string key = normalizeDocUri(uri);
+    int line = params["position"]["line"].get<int>();
+    int column = params["position"]["character"].get<int>();
+    auto it = g_documents.find(key);
+    if(it == g_documents.end())
+        return json::array();
+    std::vector<std::pair<std::string, const Document*>> documents;
+    documents.reserve(g_documents.size());
+    for(auto& kv : g_documents)
+        documents.emplace_back(kv.second.path(), &kv.second);
+    std::string currentDocPath = it->second.path();
+    std::vector<Location> locs = resolveReferences(documents, currentDocPath, line, column);
+    json arr = json::array();
+    for(const Location& loc : locs)
+        arr.push_back(locationToLsp(loc.file, loc.range));
+    return arr;
+}
+
+json handleDocumentLink(const json& params)
+{
+    std::string uri = params["textDocument"]["uri"].get<std::string>();
+    std::string key = normalizeDocUri(uri);
+    auto it = g_documents.find(key);
+    if(it == g_documents.end())
+        return json::array();
+    const Document& doc = it->second;
+    const std::string& text = doc.text();
+    std::string docPath = doc.path();
+    std::vector<std::pair<TextRange, std::string>> nodes =
+        getAssetPathNodes(doc.getParseResult(), text);
+    json arr = json::array();
+    for(const auto& np : nodes)
+    {
+        std::optional<std::string> resolved = resolveAssetPath(np.second, docPath);
+        if(!resolved.has_value())
+            continue;
+        std::string pathForUri = *resolved;
+        if(!pathForUri.empty())
+        {
+            std::filesystem::path p(pathForUri);
+            if(!p.is_absolute())
+                p = std::filesystem::absolute(p);
+            pathForUri = p.string();
+        }
+        json link;
+        link["range"]["start"]["line"] = np.first.startLine;
+        link["range"]["start"]["character"] = np.first.startColumn;
+        link["range"]["end"]["line"] = np.first.endLine;
+        link["range"]["end"]["character"] = np.first.endColumn;
+        link["target"] = pathToUri(pathForUri);
+        arr.push_back(std::move(link));
+    }
+    return arr;
+}
+
 json handleHover(const json& params)
 {
     std::string uri = params["textDocument"]["uri"].get<std::string>();
@@ -313,9 +372,14 @@ json handleSemanticTokensRange(const json& params)
     std::vector<UsdToken> filtered;
     for(const UsdToken& t : allTokens)
     {
-        if(rangeOverlaps(t.range.startLine, t.range.startColumn, t.range.endLine,
-                        t.range.endColumn, rangeStartLine, rangeStartCol, rangeEndLine,
-                        rangeEndCol))
+        if(rangeOverlaps(t.range.startLine,
+                         t.range.startColumn,
+                         t.range.endLine,
+                         t.range.endColumn,
+                         rangeStartLine,
+                         rangeStartCol,
+                         rangeEndLine,
+                         rangeEndCol))
             filtered.push_back(t);
     }
     return encodeSemanticTokens(filtered);
@@ -351,6 +415,12 @@ void runLspStdio()
                 result = handleInitialize(id);
             else if(method == "textDocument/definition")
                 result = handleDefinition(params);
+            else if(method == "textDocument/typeDefinition")
+                result = handleTypeDefinition(params);
+            else if(method == "textDocument/references")
+                result = handleReferences(params);
+            else if(method == "textDocument/documentLink")
+                result = handleDocumentLink(params);
             else if(method == "textDocument/hover")
                 result = handleHover(params);
             else if(method == "textDocument/semanticTokens" ||

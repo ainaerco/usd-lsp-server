@@ -15,6 +15,72 @@ const OUTPUT_CHANNEL_NAME = "USD LSP";
 let client: LanguageClient | undefined;
 let outputChannel: vscode.OutputChannel;
 
+/** Normalize file URI so VS Code opens the file correctly (avoids workspace + path concatenation). */
+function normalizeFileUri(uri: string, logDebug?: (msg: string) => void): string {
+  try {
+    if (logDebug) logDebug(`uri (raw): ${uri}`);
+    const u = vscode.Uri.parse(uri);
+    if (u.scheme === "file" && u.fsPath) {
+      const out = vscode.Uri.file(u.fsPath).toString();
+      if (logDebug) logDebug(`uri (normalized): ${out} fsPath: ${u.fsPath}`);
+      return out;
+    }
+  } catch (e) {
+    if (logDebug) logDebug(`uri parse error: ${e}`);
+  }
+  return uri;
+}
+
+/**
+ * If the LSP client concatenated a workspace root with an absolute path (same or different workspace),
+ * return the actual file path (strip the wrongly prepended prefix).
+ */
+function unduplicateWorkspacePath(filePath: string): string {
+  const sep = path.sep;
+  const pathNorm = filePath.replace(/\//g, sep);
+  const pathLower = pathNorm.toLowerCase();
+  const isWindows = process.platform === "win32";
+
+  for (const folder of vscode.workspace.workspaceFolders ?? []) {
+    const root = folder.uri.fsPath.replace(/\//g, sep);
+    const rootLower = root.toLowerCase();
+    if (rootLower.length === 0) continue;
+    const rootWithSep = rootLower.endsWith(sep) ? rootLower : rootLower + sep;
+    if (!pathLower.startsWith(rootWithSep)) continue;
+
+    const afterFirst = pathNorm.slice(rootWithSep.length);
+
+    if (isWindows && /^[a-zA-Z]:[/\\]/.test(afterFirst)) {
+      return afterFirst;
+    }
+    if (pathLower.slice(rootWithSep.length).startsWith(rootLower)) {
+      const rest = pathNorm.slice(rootWithSep.length + root.length);
+      const restTrimmed = rest.replace(/^[/\\]+/, "");
+      return root.replace(/[/\\]+$/, "") + sep + restTrimmed;
+    }
+  }
+  return filePath;
+}
+
+/** Convert a link target to a file Uri so the editor opens the correct path (avoids workspace + path duplication on Windows). */
+function linkTargetToFileUri(target: vscode.Uri, logDebug?: (msg: string) => void): vscode.Uri {
+  try {
+    let raw = "toString" in target ? target.toString() : String(target);
+    if (logDebug) logDebug(`documentLink target (raw): ${raw}`);
+    raw = raw.replace(/%3A/gi, ":").replace(/%2F/gi, "/");
+    const u = vscode.Uri.parse(raw);
+    if (u.scheme === "file" && u.fsPath) {
+      const corrected = unduplicateWorkspacePath(u.fsPath);
+      const out = vscode.Uri.file(corrected);
+      if (logDebug) logDebug(`documentLink target (normalized fsPath): ${out.fsPath}`);
+      return out;
+    }
+  } catch (e) {
+    if (logDebug) logDebug(`documentLink target parse error: ${e}`);
+  }
+  return target;
+}
+
 function log(msg: string): void {
   const line = `[${new Date().toISOString()}] ${msg}`;
   outputChannel.appendLine(line);
@@ -56,10 +122,64 @@ function startClient(): void {
     transport: TransportKind.stdio,
   };
 
+  const trace = vscode.workspace.getConfiguration("usd-lsp").get<string>("trace");
+  const logUriDebug = trace === "verbose" ? (msg: string) => log(msg) : undefined;
+
   const clientOptions: LanguageClientOptions = {
     documentSelector: [{ language: "usda" }],
     outputChannel,
     traceOutputChannel: outputChannel,
+    middleware: {
+      provideDefinition: (document, position, token, next) => {
+        const thenable = next(document, position, token);
+        return Promise.resolve(thenable).then(
+          (result: vscode.Location | vscode.Location[] | vscode.LocationLink[] | null | undefined) => {
+            if (result == null) return result;
+            if (logUriDebug) logUriDebug("[definition] normalizing result URIs");
+            if (Array.isArray(result)) {
+              const normalized = result.map((item: vscode.Location | vscode.LocationLink) => {
+                if ("targetUri" in item) {
+                  const str = normalizeFileUri(item.targetUri.toString(), logUriDebug);
+                  return { ...item, targetUri: vscode.Uri.parse(str) } as vscode.LocationLink;
+                }
+                const str = normalizeFileUri(item.uri.toString(), logUriDebug);
+                return new vscode.Location(vscode.Uri.parse(str), item.range);
+              });
+              return normalized as vscode.LocationLink[];
+            }
+            const str = normalizeFileUri(result.uri.toString(), logUriDebug);
+            return new vscode.Location(vscode.Uri.parse(str), result.range);
+          }
+        ) as Thenable<vscode.Location | vscode.LocationLink[] | null | undefined>;
+      },
+      provideReferences: (document, position, context, token, next) => {
+        const thenable = next(document, position, context, token);
+        return Promise.resolve(thenable).then(
+          (result: vscode.Location[] | null | undefined) => {
+            if (result == null || !Array.isArray(result)) return result;
+            if (logUriDebug) logUriDebug("[references] normalizing result URIs");
+            return result.map((item) => {
+              const str = normalizeFileUri(item.uri.toString(), logUriDebug);
+              return new vscode.Location(vscode.Uri.parse(str), item.range);
+            });
+          }
+        );
+      },
+      provideDocumentLinks: (document, token, next) => {
+        const thenable = next(document, token);
+        return Promise.resolve(thenable).then(
+          (links: vscode.DocumentLink[] | null | undefined) => {
+            if (links == null || !Array.isArray(links)) return links;
+            if (logUriDebug) logUriDebug(`[documentLink] got ${links.length} link(s)`);
+            return links.map((link) => {
+              if (link.target == null) return link;
+              const targetUri = linkTargetToFileUri(link.target, logUriDebug);
+              return new vscode.DocumentLink(link.range, targetUri);
+            });
+          }
+        );
+      },
+    },
   };
 
   client = new LanguageClient(

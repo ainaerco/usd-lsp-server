@@ -1,5 +1,7 @@
 #include "document.hpp"
 #include "navigation.hpp"
+#include "text_utils.hpp"
+#include <filesystem>
 #include <gtest/gtest.h>
 
 TEST(Navigation, ResolveDefinition_PrimPath)
@@ -86,4 +88,145 @@ TEST(Navigation, ResolveDefinition_NoSymbol_ReturnsNullopt)
     EXPECT_TRUE(loc.has_value()) << "cursor on def is inside prim range, may resolve to prim";
     loc = resolveDefinition(doc, 0, 100);
     EXPECT_FALSE(loc.has_value()) << "column 100 is out of range";
+}
+
+TEST(Navigation, ResolveDefinition_AssetPath)
+{
+    const char* usda = R"usda(
+def "Root"
+{
+    asset inputs:file = @other.usda@
+}
+)usda";
+    std::string text(usda);
+    Document doc(text, "fixtures/root.usda");
+    doc.getParseResult();
+    std::size_t atPos = text.find("@other.usda@");
+    ASSERT_NE(atPos, std::string::npos);
+    auto [line, col] = offsetToPoint(text, atPos + 2);
+    std::optional<Location> loc = resolveDefinition(doc, line, col);
+    ASSERT_TRUE(loc.has_value()) << "position inside @other.usda@ should resolve";
+    EXPECT_NE(loc->file.find("other.usda"), std::string::npos);
+    EXPECT_EQ(loc->range.startLine, 0);
+    EXPECT_EQ(loc->range.startColumn, 0);
+}
+
+TEST(Navigation, GetHover_AssetPath)
+{
+    const char* usda = R"usda(
+def "Root"
+{
+    asset inputs:file = @other.usda@
+}
+)usda";
+    std::string text(usda);
+    Document doc(text, "fixtures/root.usda");
+    doc.getParseResult();
+    std::size_t atPos = text.find("@other.usda@");
+    ASSERT_NE(atPos, std::string::npos);
+    auto [line, col] = offsetToPoint(text, atPos + 2);
+    std::optional<HoverInfo> hover = getHover(doc, line, col);
+    ASSERT_TRUE(hover.has_value()) << "hover inside @other.usda@ should return asset info (direct or fallback)";
+    EXPECT_FALSE(hover->contents.empty());
+    EXPECT_NE(hover->contents.find("Asset"), std::string::npos);
+    EXPECT_NE(hover->contents.find("other.usda"), std::string::npos);
+}
+
+TEST(Navigation, ResolveDefinition_SublayerAssetPath)
+{
+    const char* usda = R"usda(
+#usda 1.0
+(
+    subLayers = [@sublayer.usda@]
+)
+def "Root" {}
+)usda";
+    std::string text(usda);
+    Document doc(text, "dir/main.usda");
+    doc.getParseResult();
+    std::size_t atPos = text.find("@sublayer.usda@");
+    ASSERT_NE(atPos, std::string::npos);
+    auto [line, col] = offsetToPoint(text, atPos + 2);
+    std::optional<Location> loc = resolveDefinition(doc, line, col);
+    ASSERT_TRUE(loc.has_value()) << "position inside sublayer @sublayer.usda@ should resolve";
+    EXPECT_NE(loc->file.find("sublayer.usda"), std::string::npos);
+}
+
+TEST(Navigation, ResolveDefinition_AssetPath_Subfolder_ReturnsAbsolutePathNoConcat)
+{
+    /* Regression: definition target must be an absolute path so the client
+     * does not concatenate workspace + path (e.g. E:\workspace\e:\other\ref.usda). */
+    std::filesystem::path anchorPath =
+        std::filesystem::current_path() / "fixtures" / "scene_sublayer.usda";
+    if(!std::filesystem::exists(anchorPath))
+        GTEST_SKIP() << "fixtures/scene_sublayer.usda not found (run from build/tests)";
+    const char* usda = R"usda(
+#usda 1.0
+(
+    subLayers = [@subfolder/ref.usda@]
+)
+def "Root" {}
+)usda";
+    std::string text(usda);
+    Document doc(text, anchorPath.string());
+    doc.getParseResult();
+    std::size_t atPos = text.find("@subfolder/ref.usda@");
+    ASSERT_NE(atPos, std::string::npos);
+    auto [line, col] = offsetToPoint(text, atPos + 2);
+    std::optional<Location> loc = resolveDefinition(doc, line, col);
+    ASSERT_TRUE(loc.has_value()) << "position on @subfolder/ref.usda@ should resolve";
+    const std::string& file = loc->file;
+    EXPECT_NE(file.find("ref.usda"), std::string::npos);
+#if defined(_WIN32) || defined(_WIN64)
+    /* Must be absolute: contain a drive letter so client does not prepend workspace. */
+    bool hasDrive = file.size() >= 2 && file[1] == ':';
+    EXPECT_TRUE(hasDrive) << "path must be absolute (drive letter) to avoid path concat";
+    /* Must not contain two drive letters (would indicate workspace + path concatenated). */
+    size_t firstColon = file.find(':');
+    ASSERT_NE(firstColon, std::string::npos);
+    size_t secondDrive = file.find(":", firstColon + 1);
+    EXPECT_EQ(secondDrive, std::string::npos) << "path must not contain second drive (concat bug)";
+#else
+    EXPECT_TRUE(file.front() == '/') << "path must be absolute";
+#endif
+}
+
+TEST(Navigation, ResolveReferences_AssetPath_ReturnsCurrentAndMatching)
+{
+    const char* usda1 = R"usda(
+def "A" {
+    asset inputs:file = @shared.usda@
+}
+)usda";
+    const char* usda2 = R"usda(
+def "B" {
+    asset inputs:file = @shared.usda@
+}
+)usda";
+    std::string text1(usda1);
+    std::string text2(usda2);
+    Document doc1(text1, "fixtures/a.usda");
+    Document doc2(text2, "fixtures/b.usda");
+    doc1.getParseResult();
+    doc2.getParseResult();
+    std::size_t pos1 = text1.find("@shared.usda@");
+    ASSERT_NE(pos1, std::string::npos);
+    auto [line1, col1] = offsetToPoint(text1, pos1 + 2);
+    std::vector<std::pair<std::string, const Document*>> docs = {
+        {"fixtures/a.usda", &doc1},
+        {"fixtures/b.usda", &doc2},
+    };
+    std::vector<Location> refs = resolveReferences(docs, "fixtures/a.usda", line1, col1);
+    ASSERT_GE(refs.size(), 1u) << "at least the current asset_path";
+    bool foundA = false;
+    bool foundB = false;
+    for(const Location& loc : refs)
+    {
+        if(loc.file.find("a.usda") != std::string::npos)
+            foundA = true;
+        if(loc.file.find("b.usda") != std::string::npos)
+            foundB = true;
+    }
+    EXPECT_TRUE(foundA);
+    EXPECT_TRUE(foundB) << "both docs reference same asset";
 }

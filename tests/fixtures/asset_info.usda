@@ -1,0 +1,10 @@
+#usda 1.0
+# Fixture with assetInfo metadata for getAssetInfo adapter tests
+def "Root" (
+    assetInfo = {
+        string name = "test_asset"
+        string version = "1.0"
+    }
+)
+{
+}

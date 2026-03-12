@@ -1,4 +1,5 @@
 #include "adapter.hpp"
+#include <filesystem>
 #include <gtest/gtest.h>
 
 TEST(AdapterUsd, GetSchemaDocs_Sphere_ReturnsValue)
@@ -22,13 +23,70 @@ TEST(AdapterUsd, GetSchemaDocs_UnknownType_ReturnsNullopt)
     EXPECT_FALSE(getSchemaDocs("NonExistentSchemaTypeXYZ").has_value());
 }
 
-TEST(AdapterUsd, ResolveAssetPath_RelativePath_MayResolve)
+TEST(AdapterUsd, ResolveAssetPath_WithAnchor_MayResolve)
 {
-    // Resolver may or may not resolve relative paths depending on context
-    std::optional<std::string> resolved = resolveAssetPath("relative.usda");
-    // Either nullopt or a non-empty path is acceptable
+    std::optional<std::string> resolved = resolveAssetPath("relative.usda", "/some/dir/file.usda");
     if(resolved.has_value())
         EXPECT_FALSE(resolved->empty());
+}
+
+TEST(AdapterUsd, GetAssetInfo_WithAnchor_ReturnsResolvedInfo)
+{
+    const char* anchor = "/some/dir/file.usda";
+    std::optional<std::string> resolved = resolveAssetPath("relative.usda", anchor);
+    std::optional<std::string> info = getAssetInfo("relative.usda", anchor);
+    if(resolved.has_value() && info.has_value())
+    {
+        EXPECT_FALSE(info->empty());
+        EXPECT_NE(info->find("Resolved:"), std::string::npos)
+            << "getAssetInfo should include resolved path";
+        // Asset info must contain the same resolved path as resolveAssetPath
+        EXPECT_NE(info->find(*resolved), std::string::npos)
+            << "getAssetInfo resolved path must match resolveAssetPath";
+        // Result is built from Resolve + GetAssetInfo: only allowed lines are Resolved:, Version:,
+        // Asset:
+        EXPECT_EQ(info->substr(0, 10), "Resolved: ")
+            << "getAssetInfo must start with Resolved: (from resolver + GetAssetInfo)";
+        if(info->size() > 10)
+        {
+            std::size_t rest = info->find('\n', 10);
+            if(rest != std::string::npos && rest + 1 < info->size())
+            {
+                std::string tail(info->data() + rest + 1, info->size() - (rest + 1));
+                EXPECT_TRUE(tail.substr(0, 9) == "Version: " || tail.substr(0, 7) == "Asset: ")
+                    << "getAssetInfo extra lines must be Version: or Asset: from ArAssetInfo";
+            }
+        }
+    }
+}
+
+TEST(AdapterUsd, GetAssetInfo_EmptyPath_ReturnsNullopt)
+{
+    EXPECT_FALSE(getAssetInfo("", "/some/dir/file.usda").has_value());
+}
+
+TEST(AdapterUsd, GetAssetInfo_ResolvesFixtureWithAssetInfo)
+{
+    // Tests run with working dir = build/tests; fixtures are copied there
+    std::filesystem::path anchorPath =
+        std::filesystem::current_path() / "fixtures" / "scene_with_asset.usda";
+    if(!std::filesystem::exists(anchorPath))
+        GTEST_SKIP() << "fixtures/scene_with_asset.usda not found (run from build/tests)";
+    std::string anchor = anchorPath.string();
+    std::string assetPath = "asset_info.usda";
+    std::optional<std::string> resolved = resolveAssetPath(assetPath, anchor);
+    std::optional<std::string> info = getAssetInfo(assetPath, anchor);
+    ASSERT_TRUE(resolved.has_value())
+        << "resolveAssetPath should resolve asset_info.usda relative to anchor";
+    ASSERT_TRUE(info.has_value()) << "getAssetInfo should return info for fixture";
+    EXPECT_NE(resolved->find("asset_info.usda"), std::string::npos)
+        << "resolved path should contain fixture filename";
+    EXPECT_NE(info->find("Resolved:"), std::string::npos);
+    EXPECT_NE(info->find(*resolved), std::string::npos)
+        << "getAssetInfo must include the same resolved path";
+    // Fixture file exists; resolver may or may not fill Version/Asset from layer
+    EXPECT_TRUE(std::filesystem::exists(*resolved))
+        << "resolved path should point to existing fixture file";
 }
 
 TEST(AdapterUsd, ListShaderNodeNames_QueriesSdrRegistry)

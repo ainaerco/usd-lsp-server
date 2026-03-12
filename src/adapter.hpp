@@ -10,8 +10,20 @@
  * No other source file may include any OpenUSD/USD header.
  */
 
-/** Resolve an asset path (e.g. @path@) to a resolved path or URI. For Phase 5 cross-file. */
-std::optional<std::string> resolveAssetPath(const std::string& assetPath);
+/**
+ * Resolve an asset path (e.g. @path@) to a resolved filesystem path.
+ * anchorFilePath is the path of the document containing the asset path (used to resolve relative
+ * paths). Returns nullopt if resolution fails.
+ */
+std::optional<std::string> resolveAssetPath(const std::string& assetPath,
+                                            const std::string& anchorFilePath);
+
+/**
+ * Asset info for hover (resolved path, version, asset name from the resolver).
+ * Returns nullopt if resolution fails or no info is available.
+ */
+std::optional<std::string> getAssetInfo(const std::string& assetPath,
+                                        const std::string& anchorFilePath);
 
 /** Schema/type documentation for hover (e.g. typeName "Sphere" -> UsdGeomSphere docs). */
 std::optional<std::string> getSchemaDocs(const std::string& typeName);
