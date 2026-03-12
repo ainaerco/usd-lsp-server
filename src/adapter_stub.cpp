@@ -33,6 +33,12 @@ std::optional<std::string> getAttributeDocs(const std::string& /*primTypeName*/,
     return std::nullopt;
 }
 
+std::optional<std::string> getAttributeSchemaDefault(const std::string& /*primTypeName*/,
+                                                     const std::string& /*attributeName*/)
+{
+    return std::nullopt;
+}
+
 std::optional<std::string> getAttributeExpectedType(const std::string& /*primTypeName*/,
                                                     const std::string& /*attributeName*/)
 {

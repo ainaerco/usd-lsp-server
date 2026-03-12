@@ -250,6 +250,31 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
             }
             if(!primType.empty())
             {
+                std::optional<std::string> schemaDefault =
+                    getAttributeSchemaDefault(primType, prop.propertyName());
+                if(schemaDefault.has_value() && !schemaDefault->empty())
+                {
+                    if(!h.contents.empty())
+                        h.contents += "\n\n";
+                    h.contents += "**Default:** `" + *schemaDefault + "`";
+                }
+                if(prop.propertyType() == "token")
+                {
+                    std::optional<std::vector<std::string>> allowed =
+                        getAttributeAllowedTokens(primType, prop.propertyName());
+                    if(allowed.has_value() && !allowed->empty())
+                    {
+                        if(!h.contents.empty())
+                            h.contents += "\n\n";
+                        h.contents += "**Allowed:** ";
+                        for(std::size_t i = 0; i < allowed->size(); ++i)
+                        {
+                            if(i > 0)
+                                h.contents += ", ";
+                            h.contents += "`" + (*allowed)[i] + "`";
+                        }
+                    }
+                }
                 std::optional<std::string> attrDocs =
                     getAttributeDocs(primType, prop.propertyName());
                 if(attrDocs.has_value() && !attrDocs->empty())

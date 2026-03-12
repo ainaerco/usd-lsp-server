@@ -33,6 +33,13 @@ std::optional<std::string> getAttributeDocs(const std::string& primTypeName,
                                             const std::string& attributeName);
 
 /**
+ * Schema default value for an attribute (for hover).
+ * Returns a human-readable string of the default, or nullopt if unknown / no default.
+ */
+std::optional<std::string> getAttributeSchemaDefault(const std::string& primTypeName,
+                                                      const std::string& attributeName);
+
+/**
  * Expected attribute type from the prim's schema (for diagnostics).
  * Returns nullopt if the prim type or attribute is unknown (e.g. stub adapter).
  */
