@@ -10,6 +10,7 @@
 #include <pxr/usd/ar/resolver.h>
 #include <pxr/usd/ar/resolverContextBinder.h>
 #include <pxr/usd/sdf/attributeSpec.h>
+#include <pxr/usd/sdf/relationshipSpec.h>
 #include <pxr/usd/sdr/registry.h>
 #include <pxr/usd/usd/primDefinition.h>
 #include <pxr/usd/usd/schemaRegistry.h>
@@ -105,19 +106,37 @@ std::optional<std::string> getAttributeDocs(const std::string& primTypeName,
         primDef = reg.FindAppliedAPIPrimDefinition(pxr::TfToken(primTypeName));
     if(!primDef)
         return std::nullopt;
-    pxr::UsdPrimDefinition::Attribute attrDef =
-        primDef->GetAttributeDefinition(pxr::TfToken(attributeName));
-    if(!attrDef)
-        return std::nullopt;
-    std::string doc = primDef->GetPropertyDocumentation(pxr::TfToken(attributeName));
+    pxr::TfToken propToken(attributeName);
+    // GetPropertyDocumentation works for both attributes and relationships (e.g. proxyPrim).
+    std::string doc = primDef->GetPropertyDocumentation(propToken);
     if(!doc.empty())
         return doc;
-    pxr::SdfAttributeSpecHandle spec = primDef->GetSchemaAttributeSpec(pxr::TfToken(attributeName));
-    if(spec)
+    pxr::UsdPrimDefinition::Attribute attrDef = primDef->GetAttributeDefinition(propToken);
+    if(attrDef)
     {
-        doc = spec->GetDocumentation();
-        if(!doc.empty())
-            return doc;
+        pxr::SdfAttributeSpecHandle spec = primDef->GetSchemaAttributeSpec(propToken);
+        if(spec)
+        {
+            doc = spec->GetDocumentation();
+            if(!doc.empty())
+                return doc;
+        }
+    }
+    else
+    {
+        pxr::UsdPrimDefinition::Relationship relDef =
+            primDef->GetRelationshipDefinition(propToken);
+        if(relDef)
+        {
+            pxr::SdfRelationshipSpecHandle relSpec =
+                primDef->GetSchemaRelationshipSpec(propToken);
+            if(relSpec)
+            {
+                doc = relSpec->GetDocumentation();
+                if(!doc.empty())
+                    return doc;
+            }
+        }
     }
     return std::nullopt;
 }

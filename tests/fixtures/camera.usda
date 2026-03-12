@@ -4,8 +4,6 @@ def Camera "Camera"
     float focalLength = 35.0
     float focusDistance = 10.0
     float fStop = 2.8
-    float filmBackWidth = 36.0
-    float filmBackHeight = 24.0
     float horizontalAperture = 36.0
     float verticalAperture = 24.0
 }

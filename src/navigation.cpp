@@ -279,6 +279,26 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
                     h.contents += "`" + rel.targets()[i] + "`";
                 }
             }
+            std::string primType;
+            for(const PrimSymbol& prim : syms.prims)
+            {
+                if(prim.primPath() == rel.primPath())
+                {
+                    primType = prim.typeName();
+                    break;
+                }
+            }
+            if(!primType.empty())
+            {
+                std::optional<std::string> relDocs =
+                    getAttributeDocs(primType, rel.name());
+                if(relDocs.has_value() && !relDocs->empty())
+                {
+                    if(!h.contents.empty())
+                        h.contents += "\n\n---\n\n";
+                    h.contents += *relDocs;
+                }
+            }
             return h;
         }
     }
