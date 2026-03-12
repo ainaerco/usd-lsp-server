@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -57,12 +58,22 @@ public:
     const std::string& propertyType() const;
     const std::string& file() const;
     const TextRange& range() const;
+    /** Range of the type token only (e.g. "float" in "float radius = 1"); empty if not set. */
+    std::optional<TextRange> typeRange() const;
+    /** Literal default/assigned value (e.g. "perspective" for token projection = "perspective");
+     * empty if not set. */
+    std::optional<std::string> defaultValue() const;
+    /** Range of the value token (for diagnostics). */
+    std::optional<TextRange> valueRange() const;
 
     void setPrimPath(std::string primPath);
     void setPropertyName(std::string propertyName);
     void setPropertyType(std::string propertyType);
     void setFile(std::string file);
     void setRange(TextRange range);
+    void setTypeRange(std::optional<TextRange> typeRange);
+    void setDefaultValue(std::optional<std::string> defaultValue);
+    void setValueRange(std::optional<TextRange> valueRange);
 
 private:
     std::string m_primPath;
@@ -70,6 +81,9 @@ private:
     std::string m_propertyType;
     std::string m_file;
     TextRange m_range;
+    std::optional<TextRange> m_typeRange;
+    std::optional<std::string> m_defaultValue;
+    std::optional<TextRange> m_valueRange;
 };
 
 class RelationshipSymbol

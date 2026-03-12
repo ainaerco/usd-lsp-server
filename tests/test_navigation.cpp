@@ -126,7 +126,8 @@ def "Root"
     ASSERT_NE(atPos, std::string::npos);
     auto [line, col] = offsetToPoint(text, atPos + 2);
     std::optional<HoverInfo> hover = getHover(doc, line, col);
-    ASSERT_TRUE(hover.has_value()) << "hover inside @other.usda@ should return asset info (direct or fallback)";
+    ASSERT_TRUE(hover.has_value())
+        << "hover inside @other.usda@ should return asset info (direct or fallback)";
     EXPECT_FALSE(hover->contents.empty());
     EXPECT_NE(hover->contents.find("Asset"), std::string::npos);
     EXPECT_NE(hover->contents.find("other.usda"), std::string::npos);

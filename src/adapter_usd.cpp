@@ -1,12 +1,15 @@
 // Only this file may include OpenUSD/USD headers. No other source in the project may do so.
 #include "adapter.hpp"
 #include <filesystem>
+#include <pxr/base/tf/registryManager.h>
 #include <pxr/base/tf/token.h>
+#include <pxr/base/tf/type.h>
 #include <pxr/usd/ar/ar.h>
 #include <pxr/usd/ar/assetInfo.h>
 #include <pxr/usd/ar/resolvedPath.h>
 #include <pxr/usd/ar/resolver.h>
 #include <pxr/usd/ar/resolverContextBinder.h>
+#include <pxr/usd/sdf/attributeSpec.h>
 #include <pxr/usd/sdr/registry.h>
 #include <pxr/usd/usd/primDefinition.h>
 #include <pxr/usd/usd/schemaRegistry.h>
@@ -82,6 +85,9 @@ std::optional<std::string> getSchemaDocs(const std::string& typeName)
         primDef = reg.FindAppliedAPIPrimDefinition(token);
     if(!primDef)
         return std::nullopt;
+    std::string doc = primDef->GetDocumentation();
+    if(!doc.empty())
+        return doc;
     std::ostringstream out;
     out << "Schema type: " << typeName;
     return out.str();
@@ -103,17 +109,69 @@ std::optional<std::string> getAttributeDocs(const std::string& primTypeName,
         primDef->GetAttributeDefinition(pxr::TfToken(attributeName));
     if(!attrDef)
         return std::nullopt;
-    std::ostringstream out;
-    out << "Attribute: " << attributeName;
+    std::string doc = primDef->GetPropertyDocumentation(pxr::TfToken(attributeName));
+    if(!doc.empty())
+        return doc;
+    pxr::SdfAttributeSpecHandle spec = primDef->GetSchemaAttributeSpec(pxr::TfToken(attributeName));
+    if(spec)
+    {
+        doc = spec->GetDocumentation();
+        if(!doc.empty())
+            return doc;
+    }
+    return std::nullopt;
+}
+
+std::optional<std::string> getAttributeExpectedType(const std::string& primTypeName,
+                                                    const std::string& attributeName)
+{
+    if(primTypeName.empty() || attributeName.empty())
+        return std::nullopt;
+    const pxr::UsdSchemaRegistry& reg = getRegistry();
+    const pxr::UsdPrimDefinition* primDef =
+        reg.FindConcretePrimDefinition(pxr::TfToken(primTypeName));
+    if(!primDef)
+        primDef = reg.FindAppliedAPIPrimDefinition(pxr::TfToken(primTypeName));
+    if(!primDef)
+        return std::nullopt;
+    pxr::UsdPrimDefinition::Attribute attrDef =
+        primDef->GetAttributeDefinition(pxr::TfToken(attributeName));
+    if(!attrDef)
+        return std::nullopt;
     pxr::TfToken typeToken = attrDef.GetTypeNameToken();
-    if(!typeToken.IsEmpty())
-        out << " (" << typeToken.GetString() << ")";
-    return out.str();
+    if(typeToken.IsEmpty())
+        return std::nullopt;
+    return typeToken.GetString();
+}
+
+std::optional<std::vector<std::string>> getAttributeAllowedTokens(const std::string& primTypeName,
+                                                                  const std::string& attributeName)
+{
+    if(primTypeName.empty() || attributeName.empty())
+        return std::nullopt;
+    const pxr::UsdSchemaRegistry& reg = getRegistry();
+    const pxr::UsdPrimDefinition* primDef =
+        reg.FindConcretePrimDefinition(pxr::TfToken(primTypeName));
+    if(!primDef)
+        primDef = reg.FindAppliedAPIPrimDefinition(pxr::TfToken(primTypeName));
+    if(!primDef)
+        return std::nullopt;
+    pxr::SdfAttributeSpecHandle spec = primDef->GetSchemaAttributeSpec(pxr::TfToken(attributeName));
+    if(!spec || !spec->HasAllowedTokens())
+        return std::nullopt;
+    pxr::VtTokenArray allowed = spec->GetAllowedTokens();
+    std::vector<std::string> result;
+    result.reserve(allowed.size());
+    for(const pxr::TfToken& t : allowed)
+        result.push_back(t.GetString());
+    return result;
 }
 
 std::optional<std::vector<std::string>> listShaderNodeNames()
 {
-    // Query SdrRegistry (UsdShade / shader discovery) for all known shader node names.
+    // Ensure registry and UsdShade discovery plugins are initialized before querying.
+    pxr::TfRegistryManager::GetInstance();
+    (void)pxr::TfType::FindByName("UsdShadeShader");
     pxr::SdrRegistry& sdr = pxr::SdrRegistry::GetInstance();
     pxr::SdrStringVec names = sdr.GetShaderNodeNames();
     std::vector<std::string> result;

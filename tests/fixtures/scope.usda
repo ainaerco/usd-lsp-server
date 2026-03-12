@@ -1,0 +1,4 @@
+def Scope "Scope"
+{
+    rel proxyPrim
+}

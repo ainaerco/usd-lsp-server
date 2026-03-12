@@ -13,8 +13,8 @@ FetchContent_Declare(
     GIT_TAG v0.6.0
 )
 
-FetchContent_Populate(tree-sitter)
-FetchContent_Populate(tree-sitter-usd)
+FetchContent_MakeAvailable(tree-sitter)
+FetchContent_MakeAvailable(tree-sitter-usd)
 
 # Tree-sitter core: C library from lib/src.
 # - Exclude lib.c to avoid LNK2005 on MSVC: lib.c re-exports the same symbols as

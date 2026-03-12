@@ -152,6 +152,48 @@ std::string nodeText(TSNode node, const std::string& text)
     return text.substr(static_cast<std::size_t>(start), static_cast<std::size_t>(end - start));
 }
 
+/** If the node is an attribute_declaration/attribute_assignment, find the value node (string or
+ * identifier after =). Returns true if found. */
+bool getAttributeValueNode(TSNode stmt,
+                           const std::string& text,
+                           std::string* outValue,
+                           TextRange* outRange)
+{
+    TSNode valueNode = findChildByType(stmt, "string");
+    if(!ts_node_is_null(valueNode))
+    {
+        std::string raw = nodeText(valueNode, text);
+        if(raw.size() >= 2 && raw.front() == '"' && raw.back() == '"')
+            raw = raw.substr(1, raw.size() - 2);
+        *outValue = std::move(raw);
+        *outRange = nodeToTextRange(valueNode);
+        return true;
+    }
+    /* Unquoted token value: second identifier/qualified_identifier is the value (first is attribute
+     * name). */
+    const uint32_t n = ts_node_child_count(stmt);
+    int identCount = 0;
+    for(uint32_t i = 0; i < n; ++i)
+    {
+        TSNode child = ts_node_child(stmt, i);
+        const char* childType = ts_node_type(child);
+        if(!childType)
+            continue;
+        if(std::strcmp(childType, "identifier") == 0 ||
+           std::strcmp(childType, "qualified_identifier") == 0)
+        {
+            ++identCount;
+            if(identCount == 2)
+            {
+                *outValue = nodeText(child, text);
+                *outRange = nodeToTextRange(child);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 void collectAssetPathNodesRecursive(TSNode node,
                                     const std::string& text,
                                     std::vector<std::pair<TextRange, std::string>>& out)
@@ -197,9 +239,15 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                 std::string id = nodeText(child, text);
                 if(id == "def" || id == "over" || id == "class")
                     specifier = std::move(id);
+                else
+                    typeName = std::move(id); /* Schema type (e.g. Sphere) */
             }
             else if(std::strcmp(childType, "prim_type") == 0)
-                typeName = nodeText(child, text);
+            {
+                std::string pt = nodeText(child, text);
+                if(specifier.empty())
+                    specifier = std::move(pt); /* def / over / class */
+            }
             else if(std::strcmp(childType, "string") == 0)
             {
                 name = nodeText(child, text);
@@ -216,17 +264,19 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
         out.prims.push_back(std::move(prim));
         if(!ts_node_is_null(blockNode))
         {
-            const uint32_t blockChildCount = ts_node_named_child_count(blockNode);
+            /* Use child_count so we see repeat/wrapper nodes even if anonymous. */
+            const uint32_t blockChildCount = ts_node_child_count(blockNode);
             for(uint32_t j = 0; j < blockChildCount; ++j)
             {
-                TSNode stmt = ts_node_named_child(blockNode, j);
+                TSNode stmt = ts_node_child(blockNode, j);
                 const char* stmtType = ts_node_type(stmt);
                 if(!stmtType)
                     continue;
                 if(std::strcmp(stmtType, "attribute_declaration") == 0 ||
                    std::strcmp(stmtType, "attribute_assignment") == 0)
                 {
-                    std::string attrType = nodeText(findChildByType(stmt, "attribute_type"), text);
+                    TSNode typeNode = findChildByType(stmt, "attribute_type");
+                    std::string attrType = nodeText(typeNode, text);
                     TSNode nameNode = findChildByType(stmt, "qualified_identifier");
                     if(ts_node_is_null(nameNode))
                         nameNode = findChildByType(stmt, "identifier");
@@ -238,6 +288,15 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                                             attrType,
                                             filePath,
                                             nodeToTextRange(stmt));
+                        if(!ts_node_is_null(typeNode))
+                            prop.setTypeRange(nodeToTextRange(typeNode));
+                        std::string attrValue;
+                        TextRange attrValueRange;
+                        if(getAttributeValueNode(stmt, text, &attrValue, &attrValueRange))
+                        {
+                            prop.setDefaultValue(std::move(attrValue));
+                            prop.setValueRange(attrValueRange);
+                        }
                         out.properties.push_back(std::move(prop));
                     }
                 }
@@ -293,6 +352,18 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                 }
                 else if(std::strcmp(stmtType, "prim_definition") == 0)
                     extractPrimsAndPropertiesRecursive(stmt, text, filePath, primPath, out);
+                else
+                {
+                    /* Block content may be wrapped in a repeat node (e.g. block_repeat1); recurse
+                     * into all children (use child_count so we see content even if anonymous). */
+                    const uint32_t nn = ts_node_child_count(stmt);
+                    for(uint32_t k = 0; k < nn; ++k)
+                        extractPrimsAndPropertiesRecursive(ts_node_child(stmt, k),
+                                                           text,
+                                                           filePath,
+                                                           primPath,
+                                                           out);
+                }
             }
         }
         return;
@@ -306,6 +377,36 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                                                filePath,
                                                parentPath,
                                                out);
+        return;
+    }
+    /* When we recurse into block_repeat1, we get attribute_assignment/attribute_declaration
+     * as the node; handle them here using parentPath as the owning prim. */
+    if(std::strcmp(type, "attribute_declaration") == 0 ||
+       std::strcmp(type, "attribute_assignment") == 0)
+    {
+        if(!parentPath.empty())
+        {
+            TSNode typeNode = findChildByType(node, "attribute_type");
+            std::string attrType = nodeText(typeNode, text);
+            TSNode nameNode = findChildByType(node, "qualified_identifier");
+            if(ts_node_is_null(nameNode))
+                nameNode = findChildByType(node, "identifier");
+            std::string attrName = nodeText(nameNode, text);
+            if(!attrName.empty())
+            {
+                PropertySymbol prop(parentPath, attrName, attrType, filePath, nodeToTextRange(node));
+                if(!ts_node_is_null(typeNode))
+                    prop.setTypeRange(nodeToTextRange(typeNode));
+                std::string attrValue;
+                TextRange attrValueRange;
+                if(getAttributeValueNode(node, text, &attrValue, &attrValueRange))
+                {
+                    prop.setDefaultValue(std::move(attrValue));
+                    prop.setValueRange(attrValueRange);
+                }
+                out.properties.push_back(std::move(prop));
+            }
+        }
         return;
     }
     const uint32_t n = ts_node_child_count(node);

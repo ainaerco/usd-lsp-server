@@ -36,6 +36,17 @@
         "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
         "USE_OPENUSD": "ON"
       }
+    },
+    {
+      "name": "windows-vcpkg-openusd-clang",
+      "hidden": false,
+      "description": "Windows + OpenUSD (vcpkg) with clang-cl (MSVC ABI) via Ninja. Requires VCPKG_ROOT; clang-cl must be in PATH. Run from 'x64 Native Tools Command Prompt for VS' so clang-cl finds MSVC libs. If clang-cl is not detected, run 'vcpkg integrate remove'.",
+      "inherits": "vcpkg-openusd",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang-cl.exe",
+        "CMAKE_CXX_COMPILER": "clang-cl.exe",
+        "VCPKG_TARGET_TRIPLET": "x64-windows"
+      }
     }
   ],
   "buildPresets": [
@@ -57,6 +68,11 @@
     {
       "name": "windows-vcpkg-openusd",
       "configurePreset": "windows-vcpkg-openusd",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-vcpkg-openusd-clang",
+      "configurePreset": "windows-vcpkg-openusd-clang",
       "configuration": "Release"
     }
   ]

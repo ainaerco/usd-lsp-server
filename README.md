@@ -42,12 +42,15 @@ Available presets (see `CMakePresets.json`):
 
 - **default** / **windows-default** — build without OpenUSD (stub adapter)
 - **vcpkg-openusd** / **windows-vcpkg-openusd** — build with OpenUSD; requires `VCPKG_ROOT` in the environment pointing at your vcpkg installation
+- **windows-vcpkg-openusd-clang** — Windows + OpenUSD using **clang-cl** (MSVC ABI) with Ninja. For full adapter support (including SdrRegistry) when building with Clang. Requires **LLVM** (e.g. from llvm.org) with `clang-cl.exe` in PATH. Run CMake from **“x64 Native Tools Command Prompt for VS”** (or after `vcvarsall.bat`) so clang-cl finds the MSVC runtime and vcpkg libraries.
+
+**Building with Clang on Windows:** vcpkg builds USD with MSVC. If you build with `clang++.exe` (GNU-style Clang), the SdrRegistry test can crash (ABI mismatch). Use **clang-cl** instead: preset **windows-vcpkg-openusd-clang** (Ninja + clang-cl; run from a VS Developer Command Prompt with LLVM in PATH), or manually: `-G "Visual Studio 17 2022" -A x64 -T ClangCL` (requires the “C++ Clang tools for Windows” component in the Visual Studio Installer).
 
 Without a preset, you can still pass the vcpkg toolchain and options manually; `VCPKG_ROOT` must be set (environment or `-DVCPKG_ROOT=...`) when using `cmake/toolchain-vcpkg.cmake`. Without `USE_OPENUSD` (default), the server uses a stub adapter; hover and navigation work, but schema/attribute documentation from OpenUSD is not available.
 
 ### Editor integration (VS Code)
 
-A **VS Code extension** in [vscode-extension/](vscode-extension/) starts the LSP server and provides semantic code highlighting, go-to-definition (prims, properties, and asset paths: references, payloads, sublayers), go-to-type-definition and find-references for asset paths, and hover for `.usda` files. Build the C++ server first (see above), then from the repo root press **F5** (Run Extension) to launch a Development Host with the extension, or see [vscode-extension/README.md](vscode-extension/README.md) for packaging and settings. Semantic highlighting is driven by the server’s `textDocument/semanticTokens`; enable **Editor: Semantic Highlighting** in VS Code to see it.
+A **VS Code extension** in [vscode-extension/](vscode-extension/) starts the LSP server and provides semantic code highlighting, go-to-definition (prims, properties, and asset paths: references, payloads, sublayers), go-to-type-definition and find-references for asset paths, hover for `.usda` files, and **diagnostics** (squiggly lines). The server sends `textDocument/publishDiagnostics` on open and change: parse errors from the tree-sitter grammar and, when built with OpenUSD, **schema attribute type mismatches** (e.g. declaring `int radius` on a `Sphere` prim when the schema expects `float` or `double`). Build the C++ server first (see above), then from the repo root press **F5** (Run Extension) to launch a Development Host with the extension, or see [vscode-extension/README.md](vscode-extension/README.md) for packaging and settings. Semantic highlighting is driven by the server’s `textDocument/semanticTokens`; enable **Editor: Semantic Highlighting** in VS Code to see it.
 
 ---
 
@@ -426,8 +429,16 @@ Large pipelines may have thousands of USD files.
 | Rename           | AST edits                     |
 | Semantic tokens  | tree-sitter tokens            |
 | Formatting       | Syntax tree formatting        |
+| **Diagnostics**  | Parse errors (tree-sitter); schema attribute type mismatch (OpenUSD adapter) |
 
-### 4.1 Code Highlighting
+### 4.1 Diagnostics
+
+The server publishes diagnostics (squiggly lines in the editor) via LSP `textDocument/publishDiagnostics` on document open and after each change:
+
+- **Syntax (parse) errors:** from tree-sitter (e.g. unclosed braces, invalid tokens).
+- **Schema type mismatch:** when an attribute’s declared type does not match the prim’s schema (e.g. `int radius` on a `def Sphere`; schema expects `float` or `double`). Requires a build with OpenUSD; the stub adapter does not report schema diagnostics.
+
+### 4.2 Code Highlighting
 
 Code highlighting is provided via **semantic tokens** (LSP `textDocument/semanticTokens`) driven by the tree-sitter syntax tree and optional semantic analysis. The server can classify tokens as prims, attributes, relationships, paths, keywords, types, strings, numbers, etc., so the editor can apply theme-based colors.
 

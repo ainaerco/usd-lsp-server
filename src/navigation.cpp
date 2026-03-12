@@ -154,13 +154,13 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
             {
                 HoverInfo h;
                 h.range = node.range;
-                h.contents = "Asset `" + pathStr + "`\n\n" + *info;
+                h.contents = "**Asset** `" + pathStr + "`\n\n" + *info;
                 return h;
             }
         }
         HoverInfo h;
         h.range = node.range;
-        h.contents = "Asset `" + pathStr + "`";
+        h.contents = "**Asset** `" + pathStr + "`";
         return h;
     }
     /* Fallback: getNodeAtOffset may return a child of an asset_path (e.g. string content)
@@ -181,13 +181,13 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
                     {
                         HoverInfo h;
                         h.range = np.first;
-                        h.contents = "Asset `" + pathStr + "`\n\n" + *info;
+                        h.contents = "**Asset** `" + pathStr + "`\n\n" + *info;
                         return h;
                     }
                 }
                 HoverInfo h;
                 h.range = np.first;
-                h.contents = "Asset `" + pathStr + "`";
+                h.contents = "**Asset** `" + pathStr + "`";
                 return h;
             }
         }
@@ -203,15 +203,16 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
             {
                 HoverInfo h;
                 h.range = node.range;
-                h.contents = "Prim " + prim.primPath();
+                h.contents = "**Prim** " + prim.primPath();
                 if(!prim.specifier().empty() || !prim.typeName().empty())
                 {
                     h.contents.clear();
+                    h.contents = "**Prim** ";
                     if(!prim.specifier().empty())
                         h.contents += prim.specifier() + " ";
                     if(!prim.typeName().empty())
-                        h.contents += prim.typeName() + " ";
-                    h.contents += "\"" + prim.primPath() + "\"";
+                        h.contents += "**" + prim.typeName() + "** ";
+                    h.contents += "`" + prim.primPath() + "`";
                 }
                 std::optional<std::string> schemaDocs = getSchemaDocs(prim.typeName());
                 if(schemaDocs.has_value() && !schemaDocs->empty())
@@ -225,7 +226,7 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
         }
         HoverInfo h;
         h.range = node.range;
-        h.contents = "Path " + path;
+        h.contents = "**Path** `" + path + "`";
         return h;
     }
     for(const PropertySymbol& prop : syms.properties)
@@ -234,9 +235,10 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
         {
             HoverInfo h;
             h.range = node.range;
-            h.contents = prop.propertyType().empty()
-                             ? prop.propertyName()
-                             : prop.propertyType() + " " + prop.propertyName();
+            if(prop.propertyType().empty())
+                h.contents = "**" + prop.propertyName() + "**";
+            else
+                h.contents = "`" + prop.propertyType() + "` **" + prop.propertyName() + "**";
             std::string primType;
             for(const PrimSymbol& prim : syms.prims)
             {
@@ -266,7 +268,7 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
         {
             HoverInfo h;
             h.range = node.range;
-            h.contents = "rel " + rel.name();
+            h.contents = "**rel** `" + rel.name() + "`";
             if(!rel.targets().empty())
             {
                 h.contents += " → ";
@@ -274,7 +276,7 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
                 {
                     if(i > 0)
                         h.contents += ", ";
-                    h.contents += rel.targets()[i];
+                    h.contents += "`" + rel.targets()[i] + "`";
                 }
             }
             return h;
@@ -286,15 +288,16 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
         {
             HoverInfo h;
             h.range = node.range;
-            h.contents = "Prim " + prim.primPath();
+            h.contents = "**Prim** " + prim.primPath();
             if(!prim.specifier().empty() || !prim.typeName().empty())
             {
                 h.contents.clear();
+                h.contents = "**Prim** ";
                 if(!prim.specifier().empty())
                     h.contents += prim.specifier() + " ";
                 if(!prim.typeName().empty())
-                    h.contents += prim.typeName() + " ";
-                h.contents += "\"" + prim.primPath() + "\"";
+                    h.contents += "**" + prim.typeName() + "** ";
+                h.contents += "`" + prim.primPath() + "`";
             }
             std::optional<std::string> schemaDocs = getSchemaDocs(prim.typeName());
             if(schemaDocs.has_value() && !schemaDocs->empty())

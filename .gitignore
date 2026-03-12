@@ -1,6 +1,7 @@
 # Build
 build/
 .cache/
+vscode-extension/out/
 
 # IDE
 .vscode/
@@ -9,3 +10,5 @@ compile_commands.json
 
 *.vsix
 node_modules/
+
+verify_lsp_diagnostics.py

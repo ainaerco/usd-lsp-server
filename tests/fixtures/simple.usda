@@ -3,6 +3,6 @@ def "Root"
 {
     def Sphere "Ball"
     {
-        float radius = 1.0
+        double radius = 1.0
     }
 }

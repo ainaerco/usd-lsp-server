@@ -32,5 +32,19 @@ std::optional<std::string> getSchemaDocs(const std::string& typeName);
 std::optional<std::string> getAttributeDocs(const std::string& primTypeName,
                                             const std::string& attributeName);
 
+/**
+ * Expected attribute type from the prim's schema (for diagnostics).
+ * Returns nullopt if the prim type or attribute is unknown (e.g. stub adapter).
+ */
+std::optional<std::string> getAttributeExpectedType(const std::string& primTypeName,
+                                                    const std::string& attributeName);
+
+/**
+ * Allowed token values for a token attribute (schema allowedTokens).
+ * Returns nullopt if the prim type, attribute, or allowedTokens are unknown.
+ */
+std::optional<std::vector<std::string>> getAttributeAllowedTokens(const std::string& primTypeName,
+                                                                  const std::string& attributeName);
+
 /** Optional: shader node names for discovery. Stub and initial real impl may return nullopt. */
 std::optional<std::vector<std::string>> listShaderNodeNames();

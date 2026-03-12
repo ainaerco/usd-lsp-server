@@ -1,5 +1,6 @@
 #include "lsp.hpp"
 #include "adapter.hpp"
+#include "diagnostics.hpp"
 #include "document.hpp"
 #include "navigation.hpp"
 #include "syntax.hpp"
@@ -106,6 +107,34 @@ void sendError(std::ostream& out, int code, const std::string& message, int id)
     out << "Content-Length: " << s.size() << "\r\n\r\n" << s << std::flush;
 }
 
+void sendNotification(std::ostream& out, const std::string& method, const json& params)
+{
+    json msg;
+    msg["jsonrpc"] = "2.0";
+    msg["method"] = method;
+    msg["params"] = params;
+    std::string s = msg.dump();
+    out << "Content-Length: " << s.size() << "\r\n\r\n" << s << std::flush;
+}
+
+void publishDiagnosticsForDocument(std::ostream& out, const std::string& uri, const Document& doc)
+{
+    std::vector<LspDiagnostic> diags = getDocumentDiagnostics(doc);
+    json arr = json::array();
+    for(const LspDiagnostic& d : diags)
+    {
+        json item;
+        item["range"]["start"]["line"] = d.range.startLine;
+        item["range"]["start"]["character"] = d.range.startColumn;
+        item["range"]["end"]["line"] = d.range.endLine;
+        item["range"]["end"]["character"] = d.range.endColumn;
+        item["message"] = d.message;
+        item["severity"] = d.severity;
+        arr.push_back(std::move(item));
+    }
+    sendNotification(out, "textDocument/publishDiagnostics", {{"uri", uri}, {"diagnostics", arr}});
+}
+
 json locationToLsp(const std::string& file, const TextRange& range)
 {
     /* Ensure absolute path so client never concatenates workspace + path. */
@@ -207,6 +236,7 @@ void handleDidOpen(const json& params)
     std::string text = params["textDocument"]["text"].get<std::string>();
     std::string path = uriToPath(uri);
     g_documents[key] = Document(text, path);
+    publishDiagnosticsForDocument(std::cout, key, g_documents[key]);
 }
 
 void handleDidChange(const json& params)
@@ -244,6 +274,7 @@ void handleDidChange(const json& params)
         edits.push_back(e);
     }
     it->second.applyEdits(edits);
+    publishDiagnosticsForDocument(std::cout, key, it->second);
 }
 
 json handleDefinition(const json& params)
@@ -337,7 +368,7 @@ json handleHover(const json& params)
     if(!hover.has_value())
         return json(nullptr);
     json result;
-    result["contents"]["kind"] = "plaintext";
+    result["contents"]["kind"] = "markdown";
     result["contents"]["value"] = hover->contents;
     result["range"]["start"]["line"] = hover->range.startLine;
     result["range"]["start"]["character"] = hover->range.startColumn;

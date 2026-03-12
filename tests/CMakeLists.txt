@@ -28,6 +28,11 @@ target_link_libraries(test_text_utils PRIVATE usd_lsp_core GTest::gtest_main)
 target_include_directories(test_text_utils PRIVATE ${CMAKE_SOURCE_DIR}/src)
 gtest_discover_tests(test_text_utils WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
+add_executable(test_diagnostics test_diagnostics.cpp)
+target_link_libraries(test_diagnostics PRIVATE usd_lsp_core GTest::gtest_main)
+target_include_directories(test_diagnostics PRIVATE ${CMAKE_SOURCE_DIR}/src)
+gtest_discover_tests(test_diagnostics WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
 add_executable(test_uri_utils test_uri_utils.cpp)
 target_link_libraries(test_uri_utils PRIVATE uri_utils GTest::gtest_main)
 target_include_directories(test_uri_utils PRIVATE ${CMAKE_SOURCE_DIR}/src)

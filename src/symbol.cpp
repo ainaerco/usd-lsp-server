@@ -100,6 +100,11 @@ const TextRange& PropertySymbol::range() const
     return m_range;
 }
 
+std::optional<TextRange> PropertySymbol::typeRange() const
+{
+    return m_typeRange;
+}
+
 void PropertySymbol::setPrimPath(std::string primPath)
 {
     m_primPath = std::move(primPath);
@@ -123,6 +128,31 @@ void PropertySymbol::setFile(std::string file)
 void PropertySymbol::setRange(TextRange range)
 {
     m_range = range;
+}
+
+void PropertySymbol::setTypeRange(std::optional<TextRange> typeRange)
+{
+    m_typeRange = typeRange;
+}
+
+std::optional<std::string> PropertySymbol::defaultValue() const
+{
+    return m_defaultValue;
+}
+
+std::optional<TextRange> PropertySymbol::valueRange() const
+{
+    return m_valueRange;
+}
+
+void PropertySymbol::setDefaultValue(std::optional<std::string> defaultValue)
+{
+    m_defaultValue = std::move(defaultValue);
+}
+
+void PropertySymbol::setValueRange(std::optional<TextRange> valueRange)
+{
+    m_valueRange = valueRange;
 }
 
 RelationshipSymbol::RelationshipSymbol(std::string primPath,

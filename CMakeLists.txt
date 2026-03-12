@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.16)
 project(usd-lsp-server LANGUAGES C CXX)
 
+# Use archive timestamps when extracting (FetchContent); silences CMP0135 warning
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(USE_OPENUSD "Build with OpenUSD adapter (requires vcpkg usd or find_package(pxr))" OFF)
