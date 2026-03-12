@@ -16,9 +16,13 @@ FetchContent_Declare(
 FetchContent_Populate(tree-sitter)
 FetchContent_Populate(tree-sitter-usd)
 
-# Tree-sitter core: C library from lib/src (exclude wasm for portability)
+# Tree-sitter core: C library from lib/src.
+# - Exclude lib.c to avoid LNK2005 on MSVC: lib.c re-exports the same symbols as
+#   parser.c, tree.c, node.c, etc., and MSVC treats duplicate definitions as errors.
+# - wasm_store.c is required: parser.c and language.c reference ts_wasm_* and
+#   ts_language_is_wasm; without it we get LNK2019 on MSVC.
 file(GLOB TREE_SITTER_SRCS "${tree-sitter_SOURCE_DIR}/lib/src/*.c")
-list(FILTER TREE_SITTER_SRCS EXCLUDE REGEX "wasm_store\\.c$")
+list(FILTER TREE_SITTER_SRCS EXCLUDE REGEX "lib\\.c$")
 
 add_library(tree-sitter-core STATIC ${TREE_SITTER_SRCS})
 target_include_directories(tree-sitter-core PUBLIC "${tree-sitter_SOURCE_DIR}/lib/include")
