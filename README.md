@@ -45,6 +45,10 @@ Available presets (see `CMakePresets.json`):
 
 Without a preset, you can still pass the vcpkg toolchain and options manually; `VCPKG_ROOT` must be set (environment or `-DVCPKG_ROOT=...`) when using `cmake/toolchain-vcpkg.cmake`. Without `USE_OPENUSD` (default), the server uses a stub adapter; hover and navigation work, but schema/attribute documentation from OpenUSD is not available.
 
+### Editor integration (VS Code)
+
+A **VS Code extension** in [vscode-extension/](vscode-extension/) starts the LSP server and provides semantic code highlighting, go-to-definition, and hover for `.usda` files. Build the C++ server first (see above), then from the repo root press **F5** (Run Extension) to launch a Development Host with the extension, or see [vscode-extension/README.md](vscode-extension/README.md) for packaging and settings. Semantic highlighting is driven by the server’s `textDocument/semanticTokens`; enable **Editor: Semantic Highlighting** in VS Code to see it.
+
 ---
 
 ## 1. Overview & Goals

@@ -137,3 +137,47 @@ TEST(Syntax, GetNodeAtOffset_ReturnsExpected)
         << "node type is " << node.nodeType;
     EXPECT_EQ(node.range.startLine, 0);
 }
+
+/** Token types in LSP semantic token legend (must match lsp.cpp g_semanticTokenTypes). */
+static const char* const kSemanticTokenTypes[] = {
+    "keyword", "comment", "string", "variable", "type", "number", "property"};
+
+TEST(Syntax, GetTokens_TypesInLegend)
+{
+    std::string text = readFile("fixtures/simple.usda");
+    if(text.empty())
+        text = readFile("fixtures/with_relationship.usda");
+    ASSERT_FALSE(text.empty()) << "need a fixture with tokens";
+    UsdParseResult result = parseUsda(text);
+    ASSERT_TRUE(result.valid());
+    std::vector<UsdToken> tokens = getTokens(result);
+    for(const UsdToken& t : tokens)
+    {
+        bool inLegend = false;
+        for(const char* legendType : kSemanticTokenTypes)
+        {
+            if(t.type == legendType)
+            {
+                inLegend = true;
+                break;
+            }
+        }
+        EXPECT_TRUE(inLegend) << "token type \"" << t.type
+                              << "\" must be in LSP semantic token legend";
+    }
+}
+
+TEST(Syntax, GetTokens_SingleLineRanges)
+{
+    std::string text = readFile("fixtures/simple.usda");
+    ASSERT_FALSE(text.empty());
+    UsdParseResult result = parseUsda(text);
+    ASSERT_TRUE(result.valid());
+    std::vector<UsdToken> tokens = getTokens(result);
+    for(const UsdToken& t : tokens)
+    {
+        EXPECT_EQ(t.range.startLine, t.range.endLine)
+            << "LSP semantic tokens are single-line; token type " << t.type
+            << " must not span lines";
+    }
+}

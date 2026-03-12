@@ -1,6 +1,8 @@
 #include "lsp.hpp"
 #include "document.hpp"
 #include "navigation.hpp"
+#include "syntax.hpp"
+#include <cctype>
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <sstream>
@@ -8,9 +10,36 @@
 
 using json = nlohmann::json;
 
+/** Semantic token types; index in this array is the tokenType in LSP encoding. */
+static const char* const g_semanticTokenTypes[] = {
+    "keyword", "comment", "string", "variable", "type", "number", "property"};
+static const std::size_t g_semanticTokenTypeCount =
+    sizeof(g_semanticTokenTypes) / sizeof(g_semanticTokenTypes[0]);
+
 namespace
 {
 std::unordered_map<std::string, Document> g_documents;
+
+/** Normalize file URI for use as map key so lookup succeeds regardless of client casing (e.g. E:/ vs e:/). */
+std::string normalizeDocUri(const std::string& uri)
+{
+    const char prefix[] = "file://";
+    if(uri.size() <= sizeof(prefix) - 1 || uri.compare(0, sizeof(prefix) - 1, prefix) != 0)
+        return uri;
+    std::string path = uri.substr(sizeof(prefix) - 1);
+    while(!path.empty() && path.front() == '/')
+        path.erase(0, 1);
+#if defined(_WIN32) || defined(_WIN64)
+    /* Lowercase drive letter so file:///E:/ and file:///e:/ match. */
+    if(path.size() >= 2 && path[1] == ':')
+        path[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(path[0])));
+#endif
+    std::string out = "file:///";
+    if(path.size() >= 2 && path[1] == ':')
+        out.pop_back(); /* file:///E:/ not file:////E:/ */
+    out += path;
+    return out;
+}
 
 std::string uriToPath(const std::string& uri)
 {
@@ -108,27 +137,87 @@ json locationToLsp(const std::string& file, const TextRange& range)
     return j;
 }
 
+int semanticTokenTypeToIndex(const std::string& type)
+{
+    for(std::size_t i = 0; i < g_semanticTokenTypeCount; ++i)
+        if(type == g_semanticTokenTypes[i])
+            return static_cast<int>(i);
+    return 3; /* variable as safe default */
+}
+
+/** Encode tokens to LSP semanticTokens data (delta line, delta start, length, type, modifiers). */
+json encodeSemanticTokens(const std::vector<UsdToken>& tokens)
+{
+    json data = json::array();
+    int prevLine = 0;
+    int prevChar = 0;
+    for(const UsdToken& t : tokens)
+    {
+        if(t.range.startLine != t.range.endLine)
+            continue; /* LSP semantic tokens are single-line; skip multiline */
+        int line = t.range.startLine;
+        int startChar = t.range.startColumn;
+        int length = (t.range.endLine == line)
+                        ? (t.range.endColumn - t.range.startColumn)
+                        : 0;
+        if(length <= 0)
+            continue;
+        int deltaLine = line - prevLine;
+        int deltaStart = (line == prevLine) ? (startChar - prevChar) : startChar;
+        int typeIndex = semanticTokenTypeToIndex(t.type);
+        data.push_back(deltaLine);
+        data.push_back(deltaStart);
+        data.push_back(length);
+        data.push_back(typeIndex);
+        data.push_back(0); /* no modifiers */
+        prevLine = line;
+        prevChar = startChar;
+    }
+    return json::object({{"data", data}});
+}
+
+bool rangeOverlaps(int startLine, int startCol, int endLine, int endCol,
+                   int rangeStartLine, int rangeStartCol, int rangeEndLine, int rangeEndCol)
+{
+    if(endLine < rangeStartLine || startLine > rangeEndLine)
+        return false;
+    if(startLine == rangeEndLine && startCol >= rangeEndCol)
+        return false;
+    if(endLine == rangeStartLine && endCol <= rangeStartCol)
+        return false;
+    return true;
+}
+
 json handleInitialize(int id)
 {
     json result;
     result["capabilities"]["definitionProvider"] = true;
     result["capabilities"]["hoverProvider"] = true;
     result["capabilities"]["textDocumentSync"] = 2;
+    json legendTypes = json::array();
+    for(std::size_t i = 0; i < g_semanticTokenTypeCount; ++i)
+        legendTypes.push_back(g_semanticTokenTypes[i]);
+    result["capabilities"]["semanticTokensProvider"]["legend"]["tokenTypes"] = legendTypes;
+    result["capabilities"]["semanticTokensProvider"]["legend"]["tokenModifiers"] = json::array();
+    result["capabilities"]["semanticTokensProvider"]["full"] = true;
+    result["capabilities"]["semanticTokensProvider"]["range"] = true;
     return result;
 }
 
 void handleDidOpen(const json& params)
 {
     std::string uri = params["textDocument"]["uri"].get<std::string>();
+    std::string key = normalizeDocUri(uri);
     std::string text = params["textDocument"]["text"].get<std::string>();
     std::string path = uriToPath(uri);
-    g_documents[uri] = Document(text, path);
+    g_documents[key] = Document(text, path);
 }
 
 void handleDidChange(const json& params)
 {
     std::string uri = params["textDocument"]["uri"].get<std::string>();
-    auto it = g_documents.find(uri);
+    std::string key = normalizeDocUri(uri);
+    auto it = g_documents.find(key);
     if(it == g_documents.end())
         return;
     const json& changes = params["contentChanges"];
@@ -164,9 +253,10 @@ void handleDidChange(const json& params)
 json handleDefinition(const json& params)
 {
     std::string uri = params["textDocument"]["uri"].get<std::string>();
+    std::string key = normalizeDocUri(uri);
     int line = params["position"]["line"].get<int>();
     int column = params["position"]["character"].get<int>();
-    auto it = g_documents.find(uri);
+    auto it = g_documents.find(key);
     if(it == g_documents.end())
         return json(nullptr);
     std::optional<Location> loc = resolveDefinition(it->second, line, column);
@@ -178,9 +268,10 @@ json handleDefinition(const json& params)
 json handleHover(const json& params)
 {
     std::string uri = params["textDocument"]["uri"].get<std::string>();
+    std::string key = normalizeDocUri(uri);
     int line = params["position"]["line"].get<int>();
     int column = params["position"]["character"].get<int>();
-    auto it = g_documents.find(uri);
+    auto it = g_documents.find(key);
     if(it == g_documents.end())
         return json(nullptr);
     std::optional<HoverInfo> hover = getHover(it->second, line, column);
@@ -194,6 +285,40 @@ json handleHover(const json& params)
     result["range"]["end"]["line"] = hover->range.endLine;
     result["range"]["end"]["character"] = hover->range.endColumn;
     return result;
+}
+
+json handleSemanticTokensFull(const json& params)
+{
+    std::string uri = params["textDocument"]["uri"].get<std::string>();
+    std::string key = normalizeDocUri(uri);
+    auto it = g_documents.find(key);
+    if(it == g_documents.end())
+        return json::object({{"data", json::array()}});
+    std::vector<UsdToken> tokens = getTokens(it->second.getParseResult());
+    return encodeSemanticTokens(tokens);
+}
+
+json handleSemanticTokensRange(const json& params)
+{
+    std::string uri = params["textDocument"]["uri"].get<std::string>();
+    std::string key = normalizeDocUri(uri);
+    int rangeStartLine = params["range"]["start"]["line"].get<int>();
+    int rangeStartCol = params["range"]["start"]["character"].get<int>();
+    int rangeEndLine = params["range"]["end"]["line"].get<int>();
+    int rangeEndCol = params["range"]["end"]["character"].get<int>();
+    auto it = g_documents.find(key);
+    if(it == g_documents.end())
+        return json::object({{"data", json::array()}});
+    std::vector<UsdToken> allTokens = getTokens(it->second.getParseResult());
+    std::vector<UsdToken> filtered;
+    for(const UsdToken& t : allTokens)
+    {
+        if(rangeOverlaps(t.range.startLine, t.range.startColumn, t.range.endLine,
+                        t.range.endColumn, rangeStartLine, rangeStartCol, rangeEndLine,
+                        rangeEndCol))
+            filtered.push_back(t);
+    }
+    return encodeSemanticTokens(filtered);
 }
 } // namespace
 
@@ -228,6 +353,11 @@ void runLspStdio()
                 result = handleDefinition(params);
             else if(method == "textDocument/hover")
                 result = handleHover(params);
+            else if(method == "textDocument/semanticTokens" ||
+                    method == "textDocument/semanticTokens/full")
+                result = handleSemanticTokensFull(params);
+            else if(method == "textDocument/semanticTokens/range")
+                result = handleSemanticTokensRange(params);
             // Future: textDocument/completion — use adapter getAttributeDocs/listShaderNodeNames
             // for attribute list for current prim type and shader discovery.
             else

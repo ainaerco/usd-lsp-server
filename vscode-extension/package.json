@@ -1,0 +1,75 @@
+{
+  "name": "usd-lsp",
+  "displayName": "USD Language (USDA)",
+  "description": "LSP support for USDA files with semantic highlighting, go-to-definition, and hover.",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "activationEvents": [
+    "onLanguage:usda"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "usd-lsp.restartServer",
+        "title": "USD LSP: Restart Server"
+      }
+    ],
+    "languages": [
+      {
+        "id": "usda",
+        "extensions": [".usda"],
+        "aliases": ["USDA", "OpenUSD ASCII"]
+      }
+    ],
+    "configuration": {
+      "title": "USD LSP",
+      "properties": {
+        "usd-lsp.server.path": {
+          "type": "string",
+          "default": "usd-lsp-server",
+          "description": "Path to the usd-lsp-server executable (or 'usd-lsp-server' if in PATH)."
+        },
+        "usd-lsp.server.args": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Optional arguments passed to the server."
+        },
+        "usd-lsp.trace": {
+          "type": "string",
+          "enum": ["off", "messages", "verbose"],
+          "default": "off",
+          "description": "LSP trace level. Set to 'verbose' to log all requests (e.g. textDocument/semanticTokens) to the USD LSP output channel."
+        }
+      }
+    },
+    "editor.semanticTokenColorCustomizations": [
+      {
+        "[*]": {
+          "enabled": true
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.74.0",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.0"
+  }
+}
