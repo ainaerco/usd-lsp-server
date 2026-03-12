@@ -124,6 +124,50 @@ TEST(Syntax, ExtractSymbols_FromFixture)
     EXPECT_TRUE(hasRoot);
 }
 
+TEST(Syntax, ExtractSymbols_ApiSchemaSingle_ParsesAppliedSchemas)
+{
+    std::string text = readFile("fixtures/api_schema_single.usda");
+    ASSERT_FALSE(text.empty())
+        << "fixtures/api_schema_single.usda not found (run from build/tests)";
+    UsdParseResult result = parseUsda(text);
+    ASSERT_TRUE(result.valid());
+    DocumentSymbols syms = extractSymbols(result, text, "fixtures/api_schema_single.usda");
+    const PrimSymbol* scope = nullptr;
+    for(const PrimSymbol& p : syms.prims)
+    {
+        if(p.primPath() == "/Scope")
+        {
+            scope = &p;
+            break;
+        }
+    }
+    ASSERT_NE(scope, nullptr) << "prim /Scope should be extracted";
+    ASSERT_EQ(scope->appliedAPISchemas().size(), 1u) << "apiSchema = [GeomModelAPI] should parse";
+    EXPECT_EQ(scope->appliedAPISchemas()[0], "GeomModelAPI");
+}
+
+TEST(Syntax, ExtractSymbols_ApiSchemaMulti_ParsesMultipleSchemas)
+{
+    std::string text = readFile("fixtures/api_schema_multi.usda");
+    ASSERT_FALSE(text.empty()) << "fixtures/api_schema_multi.usda not found (run from build/tests)";
+    UsdParseResult result = parseUsda(text);
+    ASSERT_TRUE(result.valid());
+    DocumentSymbols syms = extractSymbols(result, text, "fixtures/api_schema_multi.usda");
+    const PrimSymbol* world = nullptr;
+    for(const PrimSymbol& p : syms.prims)
+    {
+        if(p.primPath() == "/World")
+        {
+            world = &p;
+            break;
+        }
+    }
+    ASSERT_NE(world, nullptr);
+    ASSERT_EQ(world->appliedAPISchemas().size(), 2u);
+    EXPECT_EQ(world->appliedAPISchemas()[0], "ModelAPI");
+    EXPECT_EQ(world->appliedAPISchemas()[1], "GeomModelAPI");
+}
+
 TEST(Syntax, GetNodeAtOffset_ReturnsExpected)
 {
     std::string text = "def \"Root\" {}";

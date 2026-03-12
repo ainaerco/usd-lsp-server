@@ -30,3 +30,18 @@ TEST(PrimSymbol, Setters)
     EXPECT_EQ(sym.range().startColumn, 4);
     EXPECT_EQ(sym.range().endColumn, 20);
 }
+
+TEST(PrimSymbol, AppliedAPISchemas_DefaultEmpty)
+{
+    PrimSymbol sym;
+    EXPECT_TRUE(sym.appliedAPISchemas().empty());
+}
+
+TEST(PrimSymbol, AppliedAPISchemas_Setter)
+{
+    PrimSymbol sym;
+    sym.setAppliedAPISchemas({"GeomModelAPI", "ModelAPI"});
+    ASSERT_EQ(sym.appliedAPISchemas().size(), 2u);
+    EXPECT_EQ(sym.appliedAPISchemas()[0], "GeomModelAPI");
+    EXPECT_EQ(sym.appliedAPISchemas()[1], "ModelAPI");
+}

@@ -28,12 +28,20 @@ public:
     const TextRange& range() const;
     const std::string& specifier() const;
     const std::string& typeName() const;
+    /** Applied API schema names from apiSchema metadata (e.g. ["ModelAPI",
+     * "CollectionAPI:expansionRule"]). */
+    const std::vector<std::string>& appliedAPISchemas() const;
+    /** Source range for the i-th applied API schema entry (for diagnostics). nullopt if index out
+     * of range. */
+    std::optional<TextRange> appliedAPISchemaRange(std::size_t index) const;
 
     void setPrimPath(std::string primPath);
     void setFile(std::string file);
     void setRange(TextRange range);
     void setSpecifier(std::string specifier);
     void setTypeName(std::string typeName);
+    void setAppliedAPISchemas(std::vector<std::string> appliedAPISchemas);
+    void setAppliedAPISchemaRanges(std::vector<TextRange> ranges);
 
 private:
     std::string m_primPath;
@@ -41,6 +49,8 @@ private:
     TextRange m_range;
     std::string m_specifier;
     std::string m_typeName;
+    std::vector<std::string> m_appliedAPISchemas;
+    std::vector<TextRange> m_appliedAPISchemaRanges;
 };
 
 class PropertySymbol

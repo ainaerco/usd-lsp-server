@@ -1,8 +1,11 @@
+#include "adapter.hpp"
 #include "document.hpp"
 #include "navigation.hpp"
 #include "text_utils.hpp"
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
+#include <sstream>
 
 TEST(Navigation, ResolveDefinition_PrimPath)
 {
@@ -190,6 +193,38 @@ def "Root" {}
 #else
     EXPECT_TRUE(file.front() == '/') << "path must be absolute";
 #endif
+}
+
+static std::string readFile(const std::string& path)
+{
+    std::ifstream f(path);
+    if(!f)
+        return {};
+    std::ostringstream out;
+    out << f.rdbuf();
+    return out.str();
+}
+
+TEST(Navigation, GetHover_ApiSchemaAttribute_IncludesDocsWhenAdapterProvides)
+{
+    std::string text = readFile("fixtures/api_schema_single.usda");
+    if(text.empty())
+        GTEST_SKIP() << "fixtures/api_schema_single.usda not found (run from build/tests)";
+    Document doc(text, "fixtures/api_schema_single.usda");
+    doc.getParseResult();
+    std::size_t pos = text.find("model:cardGeometry");
+    ASSERT_NE(pos, std::string::npos) << "fixture should contain model:cardGeometry";
+    auto [line, col] = offsetToPoint(text, pos);
+    std::optional<HoverInfo> hover = getHover(doc, line, col);
+    ASSERT_TRUE(hover.has_value()) << "hover on API schema attribute should return value";
+    EXPECT_FALSE(hover->contents.empty());
+    EXPECT_NE(hover->contents.find("model:cardGeometry"), std::string::npos);
+    std::optional<std::string> apiDocs = getAttributeDocs("GeomModelAPI", "model:cardGeometry");
+    if(apiDocs.has_value() && !apiDocs->empty())
+    {
+        EXPECT_NE(hover->contents.find("---"), std::string::npos)
+            << "hover should include separator and schema docs when adapter provides them";
+    }
 }
 
 TEST(Navigation, ResolveReferences_AssetPath_ReturnsCurrentAndMatching)

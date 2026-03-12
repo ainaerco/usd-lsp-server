@@ -214,3 +214,109 @@ def "Root"
         EXPECT_TRUE(d.message.find("allowedTokens") == std::string::npos)
             << "valid token value should not produce allowedTokens diagnostic: " << d.message;
 }
+
+TEST(Diagnostics, GetDocumentDiagnostics_ApiSchemaUnknown_ReportsWhenAdapterSaysInvalid)
+{
+    std::string text = readFile("fixtures/api_schema_unknown.usda");
+    if(text.empty())
+        GTEST_SKIP() << "fixtures/api_schema_unknown.usda not found (run from build/tests)";
+    Document doc(text, "fixtures/api_schema_unknown.usda");
+    doc.getParseResult();
+    std::vector<LspDiagnostic> diags = getDocumentDiagnostics(doc);
+    std::optional<bool> unknownValid = isValidAppliedAPISchema("UnknownAPI");
+    if(unknownValid.has_value() && !*unknownValid)
+    {
+        bool found = false;
+        for(const LspDiagnostic& d : diags)
+        {
+            if(d.message.find("not a known applied API schema") != std::string::npos &&
+               d.message.find("UnknownAPI") != std::string::npos)
+            {
+                found = true;
+                EXPECT_EQ(d.severity, 2) << "unknown applied API schema is Warning";
+                break;
+            }
+        }
+        ASSERT_TRUE(found) << "Expected diagnostic for unknown applied API schema 'UnknownAPI' "
+                              "when adapter reports invalid. Got "
+                           << diags.size() << " diagnostics.";
+    }
+}
+
+TEST(Diagnostics, GetDocumentDiagnostics_ApiSchemaWrongType_ReportsWhenAdapterProvidesExpected)
+{
+    std::string text = readFile("fixtures/api_schema_wrong_type.usda");
+    if(text.empty())
+        GTEST_SKIP() << "fixtures/api_schema_wrong_type.usda not found (run from build/tests)";
+    Document doc(text, "fixtures/api_schema_wrong_type.usda");
+    doc.getParseResult();
+    std::vector<LspDiagnostic> diags = getDocumentDiagnostics(doc);
+    std::optional<std::string> expectedType =
+        getAttributeExpectedType("GeomModelAPI", "model:applyDrawMode");
+    if(expectedType.has_value() && *expectedType != "int")
+    {
+        bool found = false;
+        for(const LspDiagnostic& d : diags)
+        {
+            if(d.message.find("according to schema") != std::string::npos &&
+               d.message.find("model:applyDrawMode") != std::string::npos)
+            {
+                found = true;
+                EXPECT_TRUE(d.message.find(*expectedType) != std::string::npos);
+                break;
+            }
+        }
+        ASSERT_TRUE(found) << "Expected type mismatch for model:applyDrawMode (declared int, "
+                              "schema expects "
+                           << *expectedType << "). Got " << diags.size() << " diagnostics.";
+    }
+}
+
+TEST(Diagnostics,
+     GetDocumentDiagnostics_ApiSchemaInvalidToken_ReportsAllowedTokensWhenAdapterProvides)
+{
+    std::string text = readFile("fixtures/api_schema_wrong_type.usda");
+    if(text.empty())
+        GTEST_SKIP() << "fixtures/api_schema_wrong_type.usda not found (run from build/tests)";
+    Document doc(text, "fixtures/api_schema_wrong_type.usda");
+    doc.getParseResult();
+    std::vector<LspDiagnostic> diags = getDocumentDiagnostics(doc);
+    std::optional<std::vector<std::string>> allowed =
+        getAttributeAllowedTokens("GeomModelAPI", "model:cardGeometry");
+    if(allowed.has_value() && !allowed->empty())
+    {
+        bool found = false;
+        for(const LspDiagnostic& d : diags)
+        {
+            if(d.message.find("allowedTokens") != std::string::npos &&
+               d.message.find("model:cardGeometry") != std::string::npos &&
+               d.message.find("invalidValue") != std::string::npos)
+            {
+                found = true;
+                EXPECT_EQ(d.severity, 2);
+                break;
+            }
+        }
+        ASSERT_TRUE(found) << "Expected allowedTokens diagnostic for model:cardGeometry = "
+                              "\"invalidValue\". Got "
+                           << diags.size() << " diagnostics.";
+    }
+}
+
+TEST(Diagnostics, GetDocumentDiagnostics_ApiSchemaValid_NoSchemaDiagnostics)
+{
+    std::string text = readFile("fixtures/api_schema_single.usda");
+    if(text.empty())
+        GTEST_SKIP() << "fixtures/api_schema_single.usda not found (run from build/tests)";
+    Document doc(text, "fixtures/api_schema_single.usda");
+    doc.getParseResult();
+    std::vector<LspDiagnostic> diags = getDocumentDiagnostics(doc);
+    for(const LspDiagnostic& d : diags)
+    {
+        EXPECT_TRUE(d.message.find("according to schema") == std::string::npos)
+            << "valid API schema attribute types should not produce type diagnostic: " << d.message;
+        EXPECT_TRUE(d.message.find("allowedTokens") == std::string::npos)
+            << "valid token value for API schema attribute should not produce diagnostic: "
+            << d.message;
+    }
+}

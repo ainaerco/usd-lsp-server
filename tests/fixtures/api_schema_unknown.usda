@@ -1,0 +1,7 @@
+# Prim with unknown applied API schema name (for diagnostic tests)
+def "Scope" (
+    apiSchema = ["UnknownAPI", "AnotherBogusSchema"]
+)
+{
+    float x = 1.0
+}

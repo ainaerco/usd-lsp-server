@@ -1,0 +1,8 @@
+# Prim with single applied API schema (GeomModelAPI) and valid attributes
+def Xform "Scope" (
+    apiSchema = ["GeomModelAPI"]
+)
+{
+    uniform bool model:applyDrawMode = 0
+    uniform token model:cardGeometry = "cross"
+}

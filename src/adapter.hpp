@@ -37,7 +37,7 @@ std::optional<std::string> getAttributeDocs(const std::string& primTypeName,
  * Returns a human-readable string of the default, or nullopt if unknown / no default.
  */
 std::optional<std::string> getAttributeSchemaDefault(const std::string& primTypeName,
-                                                      const std::string& attributeName);
+                                                     const std::string& attributeName);
 
 /**
  * Expected attribute type from the prim's schema (for diagnostics).
@@ -52,6 +52,13 @@ std::optional<std::string> getAttributeExpectedType(const std::string& primTypeN
  */
 std::optional<std::vector<std::string>> getAttributeAllowedTokens(const std::string& primTypeName,
                                                                   const std::string& attributeName);
+
+/**
+ * Whether the given type name is a known applied API schema (for diagnostics).
+ * Returns true if known applied API, false if not (or concrete-only). nullopt if unknown (e.g.
+ * stub).
+ */
+std::optional<bool> isValidAppliedAPISchema(const std::string& typeName);
 
 /** Optional: shader node names for discovery. Stub and initial real impl may return nullopt. */
 std::optional<std::vector<std::string>> listShaderNodeNames();

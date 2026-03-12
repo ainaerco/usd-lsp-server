@@ -65,6 +65,28 @@ void PrimSymbol::setTypeName(std::string typeName)
     m_typeName = std::move(typeName);
 }
 
+const std::vector<std::string>& PrimSymbol::appliedAPISchemas() const
+{
+    return m_appliedAPISchemas;
+}
+
+void PrimSymbol::setAppliedAPISchemas(std::vector<std::string> appliedAPISchemas)
+{
+    m_appliedAPISchemas = std::move(appliedAPISchemas);
+}
+
+std::optional<TextRange> PrimSymbol::appliedAPISchemaRange(std::size_t index) const
+{
+    if(index >= m_appliedAPISchemaRanges.size())
+        return std::nullopt;
+    return m_appliedAPISchemaRanges[index];
+}
+
+void PrimSymbol::setAppliedAPISchemaRanges(std::vector<TextRange> ranges)
+{
+    m_appliedAPISchemaRanges = std::move(ranges);
+}
+
 PropertySymbol::PropertySymbol(std::string primPath,
                                std::string propertyName,
                                std::string propertyType,

@@ -239,19 +239,29 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
                 h.contents = "**" + prop.propertyName() + "**";
             else
                 h.contents = "`" + prop.propertyType() + "` **" + prop.propertyName() + "**";
-            std::string primType;
+            const PrimSymbol* owningPrim = nullptr;
             for(const PrimSymbol& prim : syms.prims)
             {
                 if(prim.primPath() == prop.primPath())
                 {
-                    primType = prim.typeName();
+                    owningPrim = &prim;
                     break;
                 }
             }
-            if(!primType.empty())
+            if(owningPrim)
             {
+                std::string primType = owningPrim->typeName();
                 std::optional<std::string> schemaDefault =
                     getAttributeSchemaDefault(primType, prop.propertyName());
+                if(!schemaDefault.has_value() || schemaDefault->empty())
+                {
+                    for(const std::string& schemaName : owningPrim->appliedAPISchemas())
+                    {
+                        schemaDefault = getAttributeSchemaDefault(schemaName, prop.propertyName());
+                        if(schemaDefault.has_value() && !schemaDefault->empty())
+                            break;
+                    }
+                }
                 if(schemaDefault.has_value() && !schemaDefault->empty())
                 {
                     if(!h.contents.empty())
@@ -262,6 +272,15 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
                 {
                     std::optional<std::vector<std::string>> allowed =
                         getAttributeAllowedTokens(primType, prop.propertyName());
+                    if(!allowed.has_value() || allowed->empty())
+                    {
+                        for(const std::string& schemaName : owningPrim->appliedAPISchemas())
+                        {
+                            allowed = getAttributeAllowedTokens(schemaName, prop.propertyName());
+                            if(allowed.has_value() && !allowed->empty())
+                                break;
+                        }
+                    }
                     if(allowed.has_value() && !allowed->empty())
                     {
                         if(!h.contents.empty())
@@ -277,6 +296,43 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
                 }
                 std::optional<std::string> attrDocs =
                     getAttributeDocs(primType, prop.propertyName());
+                std::string definingSchema;
+                if(attrDocs.has_value() && !attrDocs->empty())
+                    definingSchema = primType;
+                else
+                {
+                    for(const std::string& schemaName : owningPrim->appliedAPISchemas())
+                    {
+                        attrDocs = getAttributeDocs(schemaName, prop.propertyName());
+                        if(attrDocs.has_value() && !attrDocs->empty())
+                        {
+                            definingSchema = schemaName;
+                            break;
+                        }
+                    }
+                }
+                if(definingSchema.empty())
+                {
+                    if(getAttributeExpectedType(primType, prop.propertyName()).has_value())
+                        definingSchema = primType;
+                    else
+                    {
+                        for(const std::string& schemaName : owningPrim->appliedAPISchemas())
+                        {
+                            if(getAttributeExpectedType(schemaName, prop.propertyName()).has_value())
+                            {
+                                definingSchema = schemaName;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if(!definingSchema.empty())
+                {
+                    if(!h.contents.empty())
+                        h.contents += "\n\n";
+                    h.contents += "**Class:** " + definingSchema;
+                }
                 if(attrDocs.has_value() && !attrDocs->empty())
                 {
                     if(!h.contents.empty())
@@ -304,19 +360,40 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
                     h.contents += "`" + rel.targets()[i] + "`";
                 }
             }
-            std::string primType;
+            const PrimSymbol* owningPrim = nullptr;
             for(const PrimSymbol& prim : syms.prims)
             {
                 if(prim.primPath() == rel.primPath())
                 {
-                    primType = prim.typeName();
+                    owningPrim = &prim;
                     break;
                 }
             }
-            if(!primType.empty())
+            if(owningPrim)
             {
                 std::optional<std::string> relDocs =
-                    getAttributeDocs(primType, rel.name());
+                    getAttributeDocs(owningPrim->typeName(), rel.name());
+                std::string definingSchema;
+                if(relDocs.has_value() && !relDocs->empty())
+                    definingSchema = owningPrim->typeName();
+                else
+                {
+                    for(const std::string& schemaName : owningPrim->appliedAPISchemas())
+                    {
+                        relDocs = getAttributeDocs(schemaName, rel.name());
+                        if(relDocs.has_value() && !relDocs->empty())
+                        {
+                            definingSchema = schemaName;
+                            break;
+                        }
+                    }
+                }
+                if(!definingSchema.empty())
+                {
+                    if(!h.contents.empty())
+                        h.contents += "\n\n";
+                    h.contents += "**Class:** " + definingSchema;
+                }
                 if(relDocs.has_value() && !relDocs->empty())
                 {
                     if(!h.contents.empty())

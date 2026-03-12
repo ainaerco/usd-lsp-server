@@ -1,0 +1,8 @@
+# Prim with multiple applied API schemas
+def "World" (
+    apiSchema = ["ModelAPI", "GeomModelAPI"]
+)
+{
+    token model:drawMode = "default"
+    uniform token model:cardGeometry = "box"
+}

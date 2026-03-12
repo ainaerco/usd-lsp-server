@@ -1,0 +1,8 @@
+# GeomModelAPI attributes with wrong types / values for diagnostic tests
+def Xform "Scope" (
+    apiSchema = ["GeomModelAPI"]
+)
+{
+    int model:applyDrawMode = 1
+    uniform token model:cardGeometry = "invalidValue"
+}

@@ -51,6 +51,11 @@ getAttributeAllowedTokens(const std::string& /*primTypeName*/, const std::string
     return std::nullopt;
 }
 
+std::optional<bool> isValidAppliedAPISchema(const std::string& /*typeName*/)
+{
+    return std::nullopt;
+}
+
 std::optional<std::vector<std::string>> listShaderNodeNames()
 {
     return std::nullopt;

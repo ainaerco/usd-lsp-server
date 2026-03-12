@@ -106,3 +106,24 @@ TEST(AdapterUsd, ListShaderNodeNames_QueriesSdrRegistry)
     for(const std::string& n : *names)
         EXPECT_FALSE(n.empty()) << "Shader node name should not be empty";
 }
+
+TEST(AdapterUsd, IsValidAppliedAPISchema_GeomModelAPI_ReturnsTrue)
+{
+    std::optional<bool> valid = isValidAppliedAPISchema("GeomModelAPI");
+    ASSERT_TRUE(valid.has_value()) << "USD adapter should resolve applied API schemas";
+    EXPECT_TRUE(*valid) << "GeomModelAPI is a built-in applied API schema";
+}
+
+TEST(AdapterUsd, IsValidAppliedAPISchema_Unknown_ReturnsFalse)
+{
+    std::optional<bool> valid = isValidAppliedAPISchema("UnknownAPI_NotInRegistry");
+    ASSERT_TRUE(valid.has_value());
+    EXPECT_FALSE(*valid) << "Unknown type should not be a valid applied API schema";
+}
+
+TEST(AdapterUsd, GetAttributeDocs_GeomModelAPI_ReturnsValue)
+{
+    std::optional<std::string> docs = getAttributeDocs("GeomModelAPI", "model:cardGeometry");
+    ASSERT_TRUE(docs.has_value()) << "GeomModelAPI.model:cardGeometry should be defined";
+    EXPECT_FALSE(docs->empty());
+}

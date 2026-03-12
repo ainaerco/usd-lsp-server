@@ -46,3 +46,9 @@ TEST(AdapterStub, ListShaderNodeNames_ReturnsNullopt)
 {
     EXPECT_FALSE(listShaderNodeNames().has_value());
 }
+
+TEST(AdapterStub, IsValidAppliedAPISchema_ReturnsNullopt)
+{
+    EXPECT_FALSE(isValidAppliedAPISchema("GeomModelAPI").has_value());
+    EXPECT_FALSE(isValidAppliedAPISchema("UnknownAPI").has_value());
+}

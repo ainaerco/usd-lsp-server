@@ -2,15 +2,15 @@
 #include "adapter.hpp"
 #include <filesystem>
 #include <pxr/base/tf/registryManager.h>
+#include <pxr/base/tf/stringUtils.h>
 #include <pxr/base/tf/token.h>
 #include <pxr/base/tf/type.h>
+#include <pxr/base/vt/value.h>
 #include <pxr/usd/ar/ar.h>
 #include <pxr/usd/ar/assetInfo.h>
 #include <pxr/usd/ar/resolvedPath.h>
 #include <pxr/usd/ar/resolver.h>
 #include <pxr/usd/ar/resolverContextBinder.h>
-#include <pxr/base/tf/stringUtils.h>
-#include <pxr/base/vt/value.h>
 #include <pxr/usd/sdf/attributeSpec.h>
 #include <pxr/usd/sdf/relationshipSpec.h>
 #include <pxr/usd/sdr/registry.h>
@@ -30,9 +30,9 @@ std::string valueToString(const pxr::VtValue& val)
 {
     if(val.IsEmpty())
         return std::string();
-#define TRY_TYPE(T) \
-    if(val.IsHolding<T>()) \
-        return pxr::TfStringify(val.UncheckedGet<T>())
+#define TRY_TYPE(T)                                                                                \
+    if(val.IsHolding<T>())                                                                         \
+    return pxr::TfStringify(val.UncheckedGet<T>())
     TRY_TYPE(bool);
     TRY_TYPE(int);
     TRY_TYPE(int64_t);
@@ -147,12 +147,10 @@ std::optional<std::string> getAttributeDocs(const std::string& primTypeName,
     }
     else
     {
-        pxr::UsdPrimDefinition::Relationship relDef =
-            primDef->GetRelationshipDefinition(propToken);
+        pxr::UsdPrimDefinition::Relationship relDef = primDef->GetRelationshipDefinition(propToken);
         if(relDef)
         {
-            pxr::SdfRelationshipSpecHandle relSpec =
-                primDef->GetSchemaRelationshipSpec(propToken);
+            pxr::SdfRelationshipSpecHandle relSpec = primDef->GetSchemaRelationshipSpec(propToken);
             if(relSpec)
             {
                 doc = relSpec->GetDocumentation();
@@ -176,8 +174,7 @@ std::optional<std::string> getAttributeSchemaDefault(const std::string& primType
         primDef = reg.FindAppliedAPIPrimDefinition(pxr::TfToken(primTypeName));
     if(!primDef)
         return std::nullopt;
-    pxr::SdfAttributeSpecHandle spec =
-        primDef->GetSchemaAttributeSpec(pxr::TfToken(attributeName));
+    pxr::SdfAttributeSpecHandle spec = primDef->GetSchemaAttributeSpec(pxr::TfToken(attributeName));
     if(!spec || !spec->HasDefaultValue())
         return std::nullopt;
     std::string str = valueToString(spec->GetDefaultValue());
@@ -229,6 +226,15 @@ std::optional<std::vector<std::string>> getAttributeAllowedTokens(const std::str
     for(const pxr::TfToken& t : allowed)
         result.push_back(t.GetString());
     return result;
+}
+
+std::optional<bool> isValidAppliedAPISchema(const std::string& typeName)
+{
+    if(typeName.empty())
+        return false;
+    const pxr::UsdSchemaRegistry& reg = getRegistry();
+    const pxr::UsdPrimDefinition* apiDef = reg.FindAppliedAPIPrimDefinition(pxr::TfToken(typeName));
+    return apiDef != nullptr;
 }
 
 std::optional<std::vector<std::string>> listShaderNodeNames()
