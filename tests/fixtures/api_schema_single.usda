@@ -1,6 +1,6 @@
 # Prim with single applied API schema (GeomModelAPI) and valid attributes
 def Xform "Scope" (
-    apiSchema = ["GeomModelAPI"]
+    apiSchemas = ["GeomModelAPI"]
 )
 {
     uniform bool model:applyDrawMode = 0

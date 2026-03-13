@@ -1,6 +1,6 @@
 # GeomModelAPI attributes with wrong types / values for diagnostic tests
 def Xform "Scope" (
-    apiSchema = ["GeomModelAPI"]
+    apiSchemas = ["GeomModelAPI"]
 )
 {
     int model:applyDrawMode = 1

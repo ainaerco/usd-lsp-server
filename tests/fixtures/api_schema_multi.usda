@@ -1,6 +1,6 @@
 # Prim with multiple applied API schemas
 def "World" (
-    apiSchema = ["ModelAPI", "GeomModelAPI"]
+    prepend apiSchemas = ["ModelAPI", "GeomModelAPI"]
 )
 {
     token model:drawMode = "default"
