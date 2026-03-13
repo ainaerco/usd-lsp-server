@@ -28,7 +28,7 @@ public:
     const TextRange& range() const;
     const std::string& specifier() const;
     const std::string& typeName() const;
-    /** Applied API schema names from apiSchema metadata (e.g. ["ModelAPI",
+    /** Applied API schema names from apiSchemas metadata (e.g. ["ModelAPI",
      * "CollectionAPI:expansionRule"]). */
     const std::vector<std::string>& appliedAPISchemas() const;
     /** Source range for the i-th applied API schema entry (for diagnostics). nullopt if index out

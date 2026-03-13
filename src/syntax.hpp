@@ -22,6 +22,17 @@ struct UsdDiagnostic
     int severity = 0; /* 0 = unknown, 1 = error, 2 = warning, etc. */
 };
 
+/** Smallest node at a byte offset (type + range). Empty type if none. */
+struct NodeAtOffset
+{
+    std::string nodeType;
+    TextRange range;
+    bool valid() const
+    {
+        return !nodeType.empty();
+    }
+};
+
 /**
  * Result of parsing USDA text with tree-sitter-usd.
  * Holds the syntax tree internally; query root and children without exposing C API.
@@ -78,17 +89,6 @@ private:
                                         std::size_t byteOffset);
     friend std::vector<std::pair<TextRange, std::string>>
     getAssetPathNodes(const UsdParseResult& result, const std::string& text);
-};
-
-/** Smallest node at a byte offset (type + range). Empty type if none. */
-struct NodeAtOffset
-{
-    std::string nodeType;
-    TextRange range;
-    bool valid() const
-    {
-        return !nodeType.empty();
-    }
 };
 
 /** Parse USDA source text; returns a result holding the syntax tree (or invalid on failure). */

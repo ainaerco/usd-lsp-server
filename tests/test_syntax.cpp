@@ -142,7 +142,7 @@ TEST(Syntax, ExtractSymbols_ApiSchemaSingle_ParsesAppliedSchemas)
         }
     }
     ASSERT_NE(scope, nullptr) << "prim /Scope should be extracted";
-    ASSERT_EQ(scope->appliedAPISchemas().size(), 1u) << "apiSchema = [GeomModelAPI] should parse";
+    ASSERT_EQ(scope->appliedAPISchemas().size(), 1u) << "apiSchemas = [GeomModelAPI] should parse";
     EXPECT_EQ(scope->appliedAPISchemas()[0], "GeomModelAPI");
 }
 

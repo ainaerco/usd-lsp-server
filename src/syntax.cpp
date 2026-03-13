@@ -152,7 +152,7 @@ std::string nodeText(TSNode node, const std::string& text)
     return text.substr(static_cast<std::size_t>(start), static_cast<std::size_t>(end - start));
 }
 
-/** Collect string/token elements from an array value node (e.g. apiSchema = ["ModelAPI", "B"]).
+/** Collect string/token elements from an array value node (e.g. apiSchemas = ["ModelAPI", "B"]).
  * Recurses into value/array and pushes string or identifier/qualified_identifier text. */
 static void collectArrayStringElementsRecursive(TSNode node,
                                                 const std::string& text,
@@ -208,7 +208,7 @@ static void collectArrayStringElementsWithRangesRecursive(TSNode node,
         collectArrayStringElementsWithRangesRecursive(ts_node_child(node, i), text, out, outRanges);
 }
 
-/** From a metadata node ( ), find metadata_assignment apiSchema = [...] and return the list of
+/** From a metadata node ( ), find metadata_assignment apiSchemas = [...] and return the list of
  * schema names and their source ranges. names and ranges are parallel (same size). */
 static void getApiSchemaFromMetadata(TSNode metadataNode,
                                      const std::string& text,
@@ -226,7 +226,7 @@ static void getApiSchemaFromMetadata(TSNode metadataNode,
         TSNode nameNode = findChildByType(child, "identifier");
         if(ts_node_is_null(nameNode))
             continue;
-        if(nodeText(nameNode, text) != "apiSchema")
+        if(nodeText(nameNode, text) != "apiSchemas")
             continue;
         TSNode listNode = findChildByType(child, "list");
         if(ts_node_is_null(listNode))
@@ -234,25 +234,6 @@ static void getApiSchemaFromMetadata(TSNode metadataNode,
         collectArrayStringElementsWithRangesRecursive(listNode, text, names, ranges);
         return;
     }
-}
-
-/** If the node is an attribute_assignment with an array value, collect elements and return true. */
-static bool getAttributeArrayValue(TSNode stmt,
-                                   const std::string& text,
-                                   std::vector<std::string>* out)
-{
-    TSNode arrayNode = findChildByType(stmt, "array");
-    if(ts_node_is_null(arrayNode))
-    {
-        TSNode valueNode = findChildByType(stmt, "value");
-        if(!ts_node_is_null(valueNode))
-            arrayNode = findChildByType(valueNode, "array");
-    }
-    if(ts_node_is_null(arrayNode))
-        return false;
-    out->clear();
-    collectArrayStringElementsRecursive(arrayNode, text, *out);
-    return true;
 }
 
 /** If the node is an attribute_declaration/attribute_assignment, find the value node (string or
@@ -406,13 +387,6 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                     if(ts_node_is_null(nameNode))
                         nameNode = findChildByType(stmt, "identifier");
                     std::string attrName = nodeText(nameNode, text);
-                    if(attrName == "apiSchema")
-                    {
-                        std::vector<std::string> apiSchemas;
-                        if(getAttributeArrayValue(stmt, text, &apiSchemas) && !out.prims.empty())
-                            out.prims.back().setAppliedAPISchemas(std::move(apiSchemas));
-                        continue;
-                    }
                     if(!attrName.empty())
                     {
                         PropertySymbol prop(primPath,
