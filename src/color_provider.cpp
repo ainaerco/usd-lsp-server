@@ -1,4 +1,5 @@
 #include "color_provider.hpp"
+#include "syntax.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -66,10 +67,14 @@ std::string formatComponent(double c)
 }
 } // namespace
 
-std::vector<ColorInfo> getDocumentColors(const DocumentSymbols& symbols, const std::string& text)
+std::vector<ColorInfo> getDocumentColors(const Document& doc)
 {
-    (void)text;
     std::vector<ColorInfo> result;
+
+    const DocumentSymbols symbols = doc.getSymbols();
+    const std::string& text = doc.text();
+
+    // Scalar color3f/color4f attributes.
     for(const PropertySymbol& prop : symbols.properties)
     {
         const std::string& type = prop.propertyType();
@@ -85,6 +90,60 @@ std::vector<ColorInfo> getDocumentColors(const DocumentSymbols& symbols, const s
         info.color = color;
         result.push_back(std::move(info));
     }
+
+    // Array color3f[]/color4f[] attributes.
+    const UsdParseResult& parseResult = doc.getParseResult();
+    std::vector<std::vector<std::pair<TextRange, std::string>>> arrays =
+        getColorArrayElements(parseResult, text);
+    for(const auto& elems : arrays)
+    {
+        std::vector<std::pair<TextRange, LspColor>> parsed;
+        parsed.reserve(elems.size());
+        for(const auto& ev : elems)
+        {
+            LspColor c;
+            if(parseColorTuple(ev.second, c))
+                parsed.emplace_back(ev.first, c);
+        }
+        if(parsed.empty())
+            continue;
+        if(parsed.size() <= 16)
+        {
+            for(const auto& pv : parsed)
+            {
+                ColorInfo info;
+                info.range = pv.first;
+                info.color = pv.second;
+                result.push_back(std::move(info));
+            }
+        }
+        else
+        {
+            double r = 0.0;
+            double g = 0.0;
+            double b = 0.0;
+            double a = 0.0;
+            for(const auto& pv : parsed)
+            {
+                r += pv.second.red;
+                g += pv.second.green;
+                b += pv.second.blue;
+                a += pv.second.alpha;
+            }
+            const double inv = 1.0 / static_cast<double>(parsed.size());
+            LspColor avg;
+            avg.red = r * inv;
+            avg.green = g * inv;
+            avg.blue = b * inv;
+            avg.alpha = a * inv;
+
+            ColorInfo info;
+            info.range = parsed.front().first;
+            info.color = avg;
+            result.push_back(std::move(info));
+        }
+    }
+
     return result;
 }
 

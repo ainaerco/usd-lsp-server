@@ -426,8 +426,7 @@ json handleDocumentColor(const json& params)
     if(it == g_documents.end())
         return json::array();
     const Document& doc = it->second;
-    DocumentSymbols symbols = doc.getSymbols();
-    std::vector<ColorInfo> colors = getDocumentColors(symbols, doc.text());
+    std::vector<ColorInfo> colors = getDocumentColors(doc);
     json arr = json::array();
     for(const ColorInfo& ci : colors)
     {

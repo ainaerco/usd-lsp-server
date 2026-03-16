@@ -15,8 +15,7 @@ def "Root"
 )usda";
     Document doc(usda, "scene.usda");
     doc.getParseResult();
-    DocumentSymbols symbols = doc.getSymbols();
-    std::vector<ColorInfo> colors = getDocumentColors(symbols, doc.text());
+    std::vector<ColorInfo> colors = getDocumentColors(doc);
     ASSERT_EQ(colors.size(), 2u);
 
     EXPECT_EQ(colors[0].color.red, 1.0);
@@ -43,8 +42,7 @@ def "Root"
 )usda";
     Document doc(usda, "scene.usda");
     doc.getParseResult();
-    DocumentSymbols symbols = doc.getSymbols();
-    std::vector<ColorInfo> colors = getDocumentColors(symbols, doc.text());
+    std::vector<ColorInfo> colors = getDocumentColors(doc);
     EXPECT_TRUE(colors.empty());
 }
 
@@ -59,8 +57,7 @@ def "Root"
 )usda";
     Document doc(usda, "scene.usda");
     doc.getParseResult();
-    DocumentSymbols symbols = doc.getSymbols();
-    std::vector<ColorInfo> colors = getDocumentColors(symbols, doc.text());
+    std::vector<ColorInfo> colors = getDocumentColors(doc);
     ASSERT_EQ(colors.size(), 1u);
     EXPECT_DOUBLE_EQ(colors[0].color.red, 0.5);
     EXPECT_DOUBLE_EQ(colors[0].color.green, 0.5);
@@ -108,4 +105,85 @@ TEST(ColorProvider, ColorPresentation_FourComponents)
     ASSERT_EQ(pres.size(), 1u);
     EXPECT_TRUE(pres[0].label.find("0.75") != std::string::npos);
     EXPECT_EQ(pres[0].textEdit.newText, pres[0].label);
+}
+
+TEST(ColorProvider, DocumentColors_ColorArray_TwoElements)
+{
+    const char* usda = R"usda(
+def "Root"
+{
+    color3f[] faceColors = [(1, 0, 0), (0, 1, 0)]
+}
+)usda";
+    Document doc(usda, "scene.usda");
+    doc.getParseResult();
+    std::vector<ColorInfo> colors = getDocumentColors(doc);
+    ASSERT_EQ(colors.size(), 2u);
+    EXPECT_DOUBLE_EQ(colors[0].color.red, 1.0);
+    EXPECT_DOUBLE_EQ(colors[0].color.green, 0.0);
+    EXPECT_DOUBLE_EQ(colors[0].color.blue, 0.0);
+    EXPECT_DOUBLE_EQ(colors[0].color.alpha, 1.0);
+    EXPECT_DOUBLE_EQ(colors[1].color.red, 0.0);
+    EXPECT_DOUBLE_EQ(colors[1].color.green, 1.0);
+    EXPECT_DOUBLE_EQ(colors[1].color.blue, 0.0);
+    EXPECT_DOUBLE_EQ(colors[1].color.alpha, 1.0);
+}
+
+TEST(ColorProvider, DocumentColors_ColorArray_CustomDeclaration)
+{
+    const char* usda = R"usda(
+def "Root"
+{
+    custom color3f[] faceColors = [(1, 0, 0), (0, 1, 0)]
+}
+)usda";
+    Document doc(usda, "scene.usda");
+    doc.getParseResult();
+    std::vector<ColorInfo> colors = getDocumentColors(doc);
+    ASSERT_EQ(colors.size(), 2u);
+    EXPECT_DOUBLE_EQ(colors[0].color.red, 1.0);
+    EXPECT_DOUBLE_EQ(colors[0].color.green, 0.0);
+    EXPECT_DOUBLE_EQ(colors[0].color.blue, 0.0);
+    EXPECT_DOUBLE_EQ(colors[0].color.alpha, 1.0);
+    EXPECT_DOUBLE_EQ(colors[1].color.red, 0.0);
+    EXPECT_DOUBLE_EQ(colors[1].color.green, 1.0);
+    EXPECT_DOUBLE_EQ(colors[1].color.blue, 0.0);
+    EXPECT_DOUBLE_EQ(colors[1].color.alpha, 1.0);
+}
+
+TEST(ColorProvider, DocumentColors_ColorArray_SummaryOver16)
+{
+    const char* usda = R"usda(
+def "Root"
+{
+    color3f[] colors = [(1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0),
+                        (1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0),
+                        (1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0),
+                        (1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0),
+                        (1, 0, 0), (1, 0, 0), (1, 0, 0), (1, 0, 0)]
+}
+)usda";
+    Document doc(usda, "scene.usda");
+    doc.getParseResult();
+    std::vector<ColorInfo> colors = getDocumentColors(doc);
+    ASSERT_EQ(colors.size(), 1u);
+    EXPECT_DOUBLE_EQ(colors[0].color.red, 1.0);
+    EXPECT_DOUBLE_EQ(colors[0].color.green, 0.0);
+    EXPECT_DOUBLE_EQ(colors[0].color.blue, 0.0);
+    EXPECT_DOUBLE_EQ(colors[0].color.alpha, 1.0);
+}
+
+TEST(ColorProvider, DocumentColors_ScalarAndArray)
+{
+    const char* usda = R"usda(
+def "Root"
+{
+    color3f base = (0.5, 0.5, 0.5)
+    color3f[] colors = [(1, 0, 0), (0, 1, 0)]
+}
+)usda";
+    Document doc(usda, "scene.usda");
+    doc.getParseResult();
+    std::vector<ColorInfo> colors = getDocumentColors(doc);
+    ASSERT_EQ(colors.size(), 3u);
 }

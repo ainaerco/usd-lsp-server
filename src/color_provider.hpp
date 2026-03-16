@@ -1,7 +1,6 @@
 #pragma once
 
-#include "symbol.hpp"
-#include "text_utils.hpp"
+#include "document.hpp"
 #include <vector>
 
 /** LSP Color (red, green, blue, alpha in [0, 1]). */
@@ -27,8 +26,8 @@ struct ColorPresentation
     TextEdit textEdit;
 };
 
-/** Collect all color3f/color4f default values in the document (no time samples, no arrays). */
-std::vector<ColorInfo> getDocumentColors(const DocumentSymbols& symbols, const std::string& text);
+/** Collect all color3f/color4f default values in the document, including arrays (no time samples). */
+std::vector<ColorInfo> getDocumentColors(const Document& doc);
 
 /**
  * Return presentation(s) for a chosen color so the client can replace the range.

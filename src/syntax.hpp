@@ -89,6 +89,8 @@ private:
                                         std::size_t byteOffset);
     friend std::vector<std::pair<TextRange, std::string>>
     getAssetPathNodes(const UsdParseResult& result, const std::string& text);
+    friend std::vector<std::vector<std::pair<TextRange, std::string>>>
+    getColorArrayElements(const UsdParseResult& result, const std::string& text);
 };
 
 /** Parse USDA source text; returns a result holding the syntax tree (or invalid on failure). */
@@ -137,3 +139,11 @@ NodeAtOffset getNodeAtOffset(const UsdParseResult& result,
  */
 std::vector<std::pair<TextRange, std::string>> getAssetPathNodes(const UsdParseResult& result,
                                                                  const std::string& text);
+
+/**
+ * Collect tuple elements for each color3f[]/color4f[] attribute default list.
+ * Outer vector: one entry per attribute, in document order; inner vector: one (range, raw value)
+ * per tuple element in the list.
+ */
+std::vector<std::vector<std::pair<TextRange, std::string>>>
+getColorArrayElements(const UsdParseResult& result, const std::string& text);

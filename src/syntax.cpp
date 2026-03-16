@@ -771,3 +771,56 @@ std::vector<std::pair<TextRange, std::string>> getAssetPathNodes(const UsdParseR
     collectAssetPathNodesRecursive(root, text, out);
     return out;
 }
+
+void collectColorArrayElementsRecursive(
+    TSNode node,
+    const std::string& text,
+    std::vector<std::vector<std::pair<TextRange, std::string>>>& out)
+{
+    const char* type = ts_node_type(node);
+    if(!type)
+        return;
+    if(std::strcmp(type, "attribute_assignment") == 0 ||
+       std::strcmp(type, "attribute_declaration") == 0)
+    {
+        TSNode typeNode = findChildByType(node, "attribute_type");
+        if(!ts_node_is_null(typeNode))
+        {
+            std::string attrType = nodeText(typeNode, text);
+            if(attrType == "color3f[]" || attrType == "color4f[]")
+            {
+                TSNode listNode = findChildByType(node, "list");
+                if(!ts_node_is_null(listNode))
+                {
+                    std::vector<std::pair<TextRange, std::string>> elems;
+                    const uint32_t n = ts_node_child_count(listNode);
+                    for(uint32_t i = 0; i < n; ++i)
+                    {
+                        TSNode child = ts_node_child(listNode, i);
+                        const char* childType = ts_node_type(child);
+                        if(childType && std::strcmp(childType, "tuple") == 0)
+                        {
+                            elems.emplace_back(nodeToTextRange(child), nodeText(child, text));
+                        }
+                    }
+                    if(!elems.empty())
+                        out.push_back(std::move(elems));
+                }
+            }
+        }
+    }
+    const uint32_t n = ts_node_child_count(node);
+    for(uint32_t i = 0; i < n; ++i)
+        collectColorArrayElementsRecursive(ts_node_child(node, i), text, out);
+}
+
+std::vector<std::vector<std::pair<TextRange, std::string>>>
+getColorArrayElements(const UsdParseResult& result, const std::string& text)
+{
+    std::vector<std::vector<std::pair<TextRange, std::string>>> out;
+    if(!result.m_impl || !result.m_impl->tree)
+        return out;
+    TSNode root = ts_tree_root_node(result.m_impl->tree);
+    collectColorArrayElementsRecursive(root, text, out);
+    return out;
+}

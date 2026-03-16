@@ -498,7 +498,7 @@ every whitespace token and comment — essential for a comment-preserving format
 - [x] Inline color swatch + native OS color picker on click
 - [ ] Handle both default values and time sample keys
 - [x] Write back in original format (preserve precision)
-- [ ] `color3f[]` arrays: swatch per element if ≤ 16; summary swatch otherwise
+- [x] `color3f[]` arrays: swatch per element if ≤ 16; summary swatch otherwise
 - [ ] Show color space annotation on hover if `colorSpace` metadata present
   (USD color management schema)
 
@@ -518,6 +518,7 @@ every whitespace token and comment — essential for a comment-preserving format
 - [ ] Output consumers → `outputs:surface ⟨ → 2 consumers ⟩`
 - [ ] Unconnected required input → `⟨ ⚠ no value or connection ⟩`
 - [ ] Shader with `info:id` hover input/output → sdr documentation
+- [ ] Shader prim with `info:id` -> sdr documentation including documentation for inputs and outputs
 
 ---
 
