@@ -38,6 +38,11 @@ target_link_libraries(test_uri_utils PRIVATE uri_utils GTest::gtest_main)
 target_include_directories(test_uri_utils PRIVATE ${CMAKE_SOURCE_DIR}/src)
 gtest_discover_tests(test_uri_utils WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
+add_executable(test_color_provider test_color_provider.cpp)
+target_link_libraries(test_color_provider PRIVATE usd_lsp_core GTest::gtest_main)
+target_include_directories(test_color_provider PRIVATE ${CMAKE_SOURCE_DIR}/src)
+gtest_discover_tests(test_color_provider WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
 # Adapter tests: stub when USE_OPENUSD=OFF, real when USE_OPENUSD=ON
 if(USE_OPENUSD)
     add_executable(test_adapter_usd test_adapter_usd.cpp)

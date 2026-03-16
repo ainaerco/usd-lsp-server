@@ -39,7 +39,7 @@ else()
     target_include_directories(usd_adapter PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 
-add_library(usd_lsp_core STATIC diagnostics.cpp document.cpp navigation.cpp symbol.cpp syntax.cpp text_utils.cpp)
+add_library(usd_lsp_core STATIC color_provider.cpp diagnostics.cpp document.cpp navigation.cpp symbol.cpp syntax.cpp text_utils.cpp)
 target_include_directories(usd_lsp_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(usd_lsp_core PRIVATE tree-sitter-usd usd_adapter)
 

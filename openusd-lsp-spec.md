@@ -494,10 +494,10 @@ every whitespace token and comment — essential for a comment-preserving format
 
 ### 8.10 Color Provider (`textDocument/documentColor`)
 
-- [ ] Parse `(R, G, B)` / `(R, G, B, A)` from `color3f` / `color4f` attrs
-- [ ] Inline color swatch + native OS color picker on click
+- [x] Parse `(R, G, B)` / `(R, G, B, A)` from `color3f` / `color4f` attrs
+- [x] Inline color swatch + native OS color picker on click
 - [ ] Handle both default values and time sample keys
-- [ ] Write back in original format (preserve precision)
+- [x] Write back in original format (preserve precision)
 - [ ] `color3f[]` arrays: swatch per element if ≤ 16; summary swatch otherwise
 - [ ] Show color space annotation on hover if `colorSpace` metadata present
   (USD color management schema)
@@ -517,7 +517,6 @@ every whitespace token and comment — essential for a comment-preserving format
 - [ ] Input driver → `inputs:roughness.connect = <...> ⟨ ← UsdPreviewSurface ⟩`
 - [ ] Output consumers → `outputs:surface ⟨ → 2 consumers ⟩`
 - [ ] Unconnected required input → `⟨ ⚠ no value or connection ⟩`
-- [ ] Shader with `info:id` hover → shader's documentation
 - [ ] Shader with `info:id` hover input/output → sdr documentation
 
 ---

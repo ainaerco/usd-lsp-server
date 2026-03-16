@@ -275,6 +275,14 @@ bool getAttributeValueNode(TSNode stmt,
             }
         }
     }
+    /* Tuple value (e.g. color3f = (1, 0, 0)). */
+    TSNode tupleNode = findChildByType(stmt, "tuple");
+    if(!ts_node_is_null(tupleNode))
+    {
+        *outValue = nodeText(tupleNode, text);
+        *outRange = nodeToTextRange(tupleNode);
+        return true;
+    }
     return false;
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "usd-lsp",
   "displayName": "USD Language (USDA)",
-  "description": "LSP support for USDA files with semantic highlighting, go-to-definition, and hover.",
+  "description": "LSP support for USDA files with semantic highlighting, go-to-definition, hover, and inline color preview.",
   "version": "0.1.0",
   "engines": {
     "vscode": "^1.74.0"

@@ -1,5 +1,6 @@
 #include "lsp.hpp"
 #include "adapter.hpp"
+#include "color_provider.hpp"
 #include "diagnostics.hpp"
 #include "document.hpp"
 #include "navigation.hpp"
@@ -226,6 +227,7 @@ json handleInitialize(int id)
     result["capabilities"]["semanticTokensProvider"]["legend"]["tokenModifiers"] = json::array();
     result["capabilities"]["semanticTokensProvider"]["full"] = true;
     result["capabilities"]["semanticTokensProvider"]["range"] = true;
+    result["capabilities"]["colorProvider"] = true;
     return result;
 }
 
@@ -415,6 +417,62 @@ json handleSemanticTokensRange(const json& params)
     }
     return encodeSemanticTokens(filtered);
 }
+
+json handleDocumentColor(const json& params)
+{
+    std::string uri = params["textDocument"]["uri"].get<std::string>();
+    std::string key = normalizeDocUri(uri);
+    auto it = g_documents.find(key);
+    if(it == g_documents.end())
+        return json::array();
+    const Document& doc = it->second;
+    DocumentSymbols symbols = doc.getSymbols();
+    std::vector<ColorInfo> colors = getDocumentColors(symbols, doc.text());
+    json arr = json::array();
+    for(const ColorInfo& ci : colors)
+    {
+        json item;
+        item["range"]["start"]["line"] = ci.range.startLine;
+        item["range"]["start"]["character"] = ci.range.startColumn;
+        item["range"]["end"]["line"] = ci.range.endLine;
+        item["range"]["end"]["character"] = ci.range.endColumn;
+        item["color"]["red"] = ci.color.red;
+        item["color"]["green"] = ci.color.green;
+        item["color"]["blue"] = ci.color.blue;
+        item["color"]["alpha"] = ci.color.alpha;
+        arr.push_back(std::move(item));
+    }
+    return arr;
+}
+
+json handleColorPresentation(const json& params)
+{
+    const json& colorJson = params["color"];
+    LspColor color;
+    color.red = colorJson.value("red", 0.0);
+    color.green = colorJson.value("green", 0.0);
+    color.blue = colorJson.value("blue", 0.0);
+    color.alpha = colorJson.value("alpha", 1.0);
+    TextRange range;
+    range.startLine = params["range"]["start"]["line"].get<int>();
+    range.startColumn = params["range"]["start"]["character"].get<int>();
+    range.endLine = params["range"]["end"]["line"].get<int>();
+    range.endColumn = params["range"]["end"]["character"].get<int>();
+    std::vector<ColorPresentation> pres = getColorPresentations(color, range);
+    json arr = json::array();
+    for(const ColorPresentation& p : pres)
+    {
+        json item;
+        item["label"] = p.label;
+        item["textEdit"]["range"]["start"]["line"] = p.textEdit.startLine;
+        item["textEdit"]["range"]["start"]["character"] = p.textEdit.startColumn;
+        item["textEdit"]["range"]["end"]["line"] = p.textEdit.endLine;
+        item["textEdit"]["range"]["end"]["character"] = p.textEdit.endColumn;
+        item["textEdit"]["newText"] = p.textEdit.newText;
+        arr.push_back(std::move(item));
+    }
+    return arr;
+}
 } // namespace
 
 void runLspStdio()
@@ -459,6 +517,10 @@ void runLspStdio()
                 result = handleSemanticTokensFull(params);
             else if(method == "textDocument/semanticTokens/range")
                 result = handleSemanticTokensRange(params);
+            else if(method == "textDocument/documentColor")
+                result = handleDocumentColor(params);
+            else if(method == "textDocument/colorPresentation")
+                result = handleColorPresentation(params);
             // Future: textDocument/completion — use adapter getAttributeDocs/listShaderNodeNames
             // for attribute list for current prim type and shader discovery.
             else
