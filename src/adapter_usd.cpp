@@ -25,8 +25,53 @@
 #include <pxr/usd/usd/primDefinition.h>
 #include <pxr/usd/usd/schemaRegistry.h>
 #include <sstream>
+#include <string>
+#include <unordered_map>
 
 PXR_NAMESPACE_USING_DIRECTIVE
+
+/** Get prim-level documentation for a shader node from its definition layer (e.g. doc = """..."""
+ * on def Shader). */
+static std::string getShaderNodeDoc(SdrShaderNodeConstPtr node)
+{
+    const std::string& defUri = node->GetResolvedDefinitionURI();
+    if(defUri.empty())
+        return std::string();
+    SdfLayerRefPtr layer = SdfLayer::FindOrOpen(defUri);
+    if(!layer)
+        return std::string();
+    SdfPath primPath = SdfPath::AbsoluteRootPath().AppendChild(node->GetIdentifier());
+    SdfPrimSpecHandle primSpec = layer->GetPrimAtPath(primPath);
+    if(!primSpec)
+        return std::string();
+    return primSpec->GetDocumentation();
+}
+
+/** Get documentation for a shader property: SDR GetHelp() first, then definition layer doc if
+ * empty. */
+static std::string getShaderPropertyHelp(SdrShaderNodeConstPtr node,
+                                         SdrShaderPropertyConstPtr prop,
+                                         const std::string& propertyName)
+{
+    std::string help = prop->GetHelp();
+    if(help.empty())
+    {
+        const std::string& defUri = node->GetResolvedDefinitionURI();
+        if(!defUri.empty())
+        {
+            SdfLayerRefPtr layer = SdfLayer::FindOrOpen(defUri);
+            if(layer)
+            {
+                SdfPath primPath = SdfPath::AbsoluteRootPath().AppendChild(node->GetIdentifier());
+                SdfPath attrPath = primPath.AppendProperty(TfToken(propertyName));
+                SdfAttributeSpecHandle attrSpec = layer->GetAttributeAtPath(attrPath);
+                if(attrSpec)
+                    help = attrSpec->GetDocumentation();
+            }
+        }
+    }
+    return help;
+}
 
 namespace
 {
@@ -66,6 +111,134 @@ SdrShaderPropertyConstPtr getShaderProperty(SdrShaderNodeConstPtr node,
     if(isOutput)
         return node->GetShaderOutput(nameToken);
     return node->GetShaderInput(nameToken);
+}
+
+/** Strip only the inputs: or outputs: namespace; leave other colons (e.g. in names) unchanged. */
+std::string stripInputsOutputsNamespace(const std::string& name)
+{
+    if(name.size() > 8 && name.compare(0, 8, "outputs:") == 0)
+        return name.substr(8);
+    if(name.size() > 7 && name.compare(0, 7, "inputs:") == 0)
+        return name.substr(7);
+    return name;
+}
+
+std::string truncateString(const std::string& s, std::size_t maxLen)
+{
+    if(maxLen == 0 || s.size() <= maxLen)
+        return s;
+    if(maxLen <= 1)
+        return std::string("…");
+    return s.substr(0, maxLen - 1) + "…";
+}
+
+std::optional<std::string> buildShaderPrimSdrDocsInternal(const std::string& shaderId, int maxPorts)
+{
+    if(shaderId.empty())
+        return std::nullopt;
+    SdrRegistry& sdr = SdrRegistry::GetInstance();
+    SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
+    if(!node)
+        return std::nullopt;
+
+    const int portLimit = (maxPorts <= 0) ? std::numeric_limits<int>::max() : maxPorts;
+
+    std::ostringstream out;
+    std::string label = node->GetLabel();
+    std::string family = node->GetFamily();
+    std::string context = node->GetContext();
+    std::string sourceType = node->GetSourceType();
+
+    out << "**Shader** `" << shaderId << "`";
+    if(!label.empty())
+        out << " — " << label;
+
+    std::string nodeDoc = getShaderNodeDoc(node);
+    if(!nodeDoc.empty())
+        out << "\n\n" << truncateString(nodeDoc, 800);
+
+    if(!family.empty() || !context.empty() || !sourceType.empty())
+    {
+        out << "\n\n";
+        out << "`family`: `" << family << "`";
+        if(!context.empty())
+            out << " · `context`: `" << context << "`";
+        if(!sourceType.empty())
+            out << " · `source`: `" << sourceType << "`";
+    }
+
+    int remaining = portLimit;
+
+    const SdrTokenVec& inputNames = node->GetShaderInputNames();
+    if(!inputNames.empty() && remaining > 0)
+    {
+        out << "\n\n**Inputs**\n";
+        int shown = 0;
+        for(const TfToken& nameToken : inputNames)
+        {
+            if(remaining <= 0)
+                break;
+            std::string name = nameToken.GetString();
+            SdrShaderPropertyConstPtr prop = node->GetShaderInput(nameToken);
+            if(!prop)
+                continue;
+            --remaining;
+            ++shown;
+            SdrSdfTypeIndicator indicator = prop->GetTypeAsSdfType();
+            std::string typeName = indicator.GetSdfType().GetAsToken().GetString();
+            std::string bareName = stripInputsOutputsNamespace(name);
+            std::string fullPropName = "inputs:" + bareName;
+            std::string help = getShaderPropertyHelp(node, prop, fullPropName);
+            std::string defStr = valueToString(prop->GetDefaultValue());
+            out << "- ";
+            if(!typeName.empty())
+                out << "`" << typeName << "` ";
+            out << "`" << bareName << "`";
+            if(!defStr.empty())
+                out << " = `" << truncateString(defStr, 80) << "`";
+            if(!help.empty())
+                out << "\n\n  " << truncateString(help, 300);
+            out << "\n";
+        }
+        if(static_cast<int>(inputNames.size()) > shown)
+            out << "- _and " << (inputNames.size() - static_cast<size_t>(shown))
+                << " more inputs…_\n";
+    }
+
+    const SdrTokenVec& outputNames = node->GetShaderOutputNames();
+    if(!outputNames.empty() && remaining > 0)
+    {
+        out << "\n**Outputs**\n";
+        int shown = 0;
+        for(const TfToken& nameToken : outputNames)
+        {
+            if(remaining <= 0)
+                break;
+            std::string name = nameToken.GetString();
+            SdrShaderPropertyConstPtr prop = node->GetShaderOutput(nameToken);
+            if(!prop)
+                continue;
+            --remaining;
+            ++shown;
+            SdrSdfTypeIndicator indicator = prop->GetTypeAsSdfType();
+            std::string typeName = indicator.GetSdfType().GetAsToken().GetString();
+            std::string bareName = stripInputsOutputsNamespace(name);
+            std::string fullPropName = "outputs:" + bareName;
+            std::string help = getShaderPropertyHelp(node, prop, fullPropName);
+            out << "- ";
+            if(!typeName.empty())
+                out << "`" << typeName << "` ";
+            out << "`" << bareName << "`";
+            if(!help.empty())
+                out << "\n\n  " << truncateString(help, 300);
+            out << "\n";
+        }
+        if(static_cast<int>(outputNames.size()) > shown)
+            out << "- _and " << (outputNames.size() - static_cast<size_t>(shown))
+                << " more outputs…_\n";
+    }
+
+    return out.str();
 }
 
 } // namespace
@@ -260,8 +433,6 @@ std::optional<bool> isValidAppliedAPISchema(const std::string& typeName)
 std::optional<std::vector<std::string>> listShaderNodeNames()
 {
     // Ensure registry and UsdShade discovery plugins are initialized before querying.
-    TfRegistryManager::GetInstance();
-    (void)TfType::FindByName("UsdShadeShader");
     SdrRegistry& sdr = SdrRegistry::GetInstance();
     SdrStringVec names = sdr.GetShaderNodeNames();
     std::vector<std::string> result;
@@ -280,8 +451,6 @@ std::optional<std::string> getShaderAttributeDocs(const std::string& shaderId,
     if(!parsed || parsed->first.empty())
         return std::nullopt;
     auto [bareName, isOutput] = *parsed;
-    TfRegistryManager::GetInstance();
-    (void)TfType::FindByName("UsdShadeShader");
     SdrRegistry& sdr = SdrRegistry::GetInstance();
     SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
     if(!node)
@@ -289,27 +458,7 @@ std::optional<std::string> getShaderAttributeDocs(const std::string& shaderId,
     SdrShaderPropertyConstPtr prop = getShaderProperty(node, bareName, isOutput);
     if(!prop)
         return std::nullopt;
-    std::string help = prop->GetHelp();
-    // USDA shader defs use "doc" on attributes; SDR only gets sdrMetadata (not doc). Read from
-    // definition layer.
-    if(help.empty())
-    {
-        const std::string& defUri = node->GetResolvedDefinitionURI();
-        if(!defUri.empty())
-        {
-            SdfLayerRefPtr layer = SdfLayer::FindOrOpen(defUri);
-            if(layer)
-            {
-                SdfPath primPath = SdfPath::AbsoluteRootPath().AppendChild(node->GetIdentifier());
-                SdfPath attrPath = primPath.AppendProperty(TfToken(propertyName));
-                SdfAttributeSpecHandle attrSpec = layer->GetAttributeAtPath(attrPath);
-                if(attrSpec)
-                {
-                    help = attrSpec->GetDocumentation();
-                }
-            }
-        }
-    }
+    std::string help = getShaderPropertyHelp(node, prop, propertyName);
     if(!help.empty())
         return help;
     return "Shader input/output (no description in SDR).";
@@ -324,8 +473,6 @@ std::optional<std::string> getShaderAttributeExpectedType(const std::string& sha
     if(!parsed || parsed->first.empty())
         return std::nullopt;
     auto [bareName, isOutput] = *parsed;
-    TfRegistryManager::GetInstance();
-    (void)TfType::FindByName("UsdShadeShader");
     SdrRegistry& sdr = SdrRegistry::GetInstance();
     SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
     if(!node)
@@ -346,8 +493,6 @@ std::optional<std::string> getShaderAttributeDefault(const std::string& shaderId
     if(!parsed || parsed->first.empty())
         return std::nullopt;
     auto [bareName, isOutput] = *parsed;
-    TfRegistryManager::GetInstance();
-    (void)TfType::FindByName("UsdShadeShader");
     SdrRegistry& sdr = SdrRegistry::GetInstance();
     SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
     if(!node)
@@ -373,8 +518,6 @@ getShaderAttributeAllowedTokens(const std::string& shaderId, const std::string& 
     if(!parsed || parsed->first.empty())
         return std::nullopt;
     auto [bareName, isOutput] = *parsed;
-    TfRegistryManager::GetInstance();
-    (void)TfType::FindByName("UsdShadeShader");
     SdrRegistry& sdr = SdrRegistry::GetInstance();
     SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
     if(!node)
@@ -390,4 +533,18 @@ getShaderAttributeAllowedTokens(const std::string& shaderId, const std::string& 
     for(const auto& opt : options)
         tokens.push_back(opt.first.GetString());
     return tokens;
+}
+
+std::optional<std::string> getShaderPrimSdrDocs(const std::string& shaderId, int maxPorts)
+{
+    static std::unordered_map<std::string, std::string> cache;
+    const std::string cacheKey = shaderId + '|' + std::to_string(maxPorts);
+    auto it = cache.find(cacheKey);
+    if(it != cache.end())
+        return it->second;
+    std::optional<std::string> built = buildShaderPrimSdrDocsInternal(shaderId, maxPorts);
+    if(!built.has_value())
+        return std::nullopt;
+    cache.emplace(cacheKey, *built);
+    return *built;
 }

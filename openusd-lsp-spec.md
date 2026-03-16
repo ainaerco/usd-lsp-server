@@ -269,6 +269,8 @@ PrimIndex
 - [ ] In SdfPath `</` → prim paths from workspace index
 - [ ] After `references =` / `payload =` → file + prim path
 - [ ] In `variantSet` → existing variant names
+- [ ] Shader with info:id in sdr registry → registered input and output names
+- [ ] Shader, info:id attribute value → list of registered shader names from sdr registry
 
 ---
 
@@ -517,8 +519,9 @@ every whitespace token and comment — essential for a comment-preserving format
 - [ ] Input driver → `inputs:roughness.connect = <...> ⟨ ← UsdPreviewSurface ⟩`
 - [ ] Output consumers → `outputs:surface ⟨ → 2 consumers ⟩`
 - [ ] Unconnected required input → `⟨ ⚠ no value or connection ⟩`
-- [ ] Shader with `info:id` hover input/output → sdr documentation
-- [ ] Shader prim with `info:id` -> sdr documentation including documentation for inputs and outputs
+- [x] Shader with `info:id` hover input/output → sdr documentation
+- [x] Shader prim with `info:id` -> sdr documentation including documentation for inputs and outputs
+- [ ] Show connectability "interfaceOnly"
 
 ---
 

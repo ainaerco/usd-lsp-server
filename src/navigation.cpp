@@ -467,6 +467,28 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
                     h.contents += "\n\n---\n\n";
                 h.contents += *schemaDocs;
             }
+            // Shader prims with info:id: show SDR documentation for the shader node.
+            if(prim.typeName() == "Shader")
+            {
+                std::optional<std::string> shaderId = prim.shaderId();
+                if(shaderId.has_value() && !shaderId->empty())
+                {
+                    std::optional<std::string> shaderDocs = getShaderPrimSdrDocs(*shaderId);
+                    if(shaderDocs.has_value() && !shaderDocs->empty())
+                    {
+                        if(!h.contents.empty())
+                            h.contents += "\n\n---\n\n";
+                        h.contents += *shaderDocs;
+                    }
+                    else
+                    {
+                        if(!h.contents.empty())
+                            h.contents += "\n\n---\n\n";
+                        h.contents +=
+                            "Shader `info:id` = `" + *shaderId + "` (no Sdr documentation found)";
+                    }
+                }
+            }
             return h;
         }
     }

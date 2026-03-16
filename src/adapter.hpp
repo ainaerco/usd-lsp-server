@@ -100,3 +100,11 @@ std::optional<std::string> getShaderAttributeDefault(const std::string& shaderId
  */
 std::optional<std::vector<std::string>>
 getShaderAttributeAllowedTokens(const std::string& shaderId, const std::string& propertyName);
+
+/**
+ * Rich SDR documentation for a shader prim identified by info:id.
+ * Returns markdown including a summary and input/output port lists, or nullopt if SDR is
+ * unavailable or the shader identifier is not known to the registry.
+ * maxPorts caps the total number of inputs+outputs listed to keep hovers small.
+ */
+std::optional<std::string> getShaderPrimSdrDocs(const std::string& shaderId, int maxPorts = 64);

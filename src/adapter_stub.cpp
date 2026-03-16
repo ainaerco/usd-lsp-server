@@ -89,3 +89,8 @@ std::optional<std::vector<std::string>> getShaderAttributeAllowedTokens(
 {
     return std::nullopt;
 }
+
+std::optional<std::string> getShaderPrimSdrDocs(const std::string& /*shaderId*/, int /*maxPorts*/)
+{
+    return std::nullopt;
+}
