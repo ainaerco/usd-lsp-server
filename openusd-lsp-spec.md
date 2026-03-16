@@ -216,18 +216,18 @@ PrimIndex
 
 ### 8.1 Diagnostics (`textDocument/publishDiagnostics`)
 
-- [ ] **Syntax** (Tree-sitter, <20ms, edited prim):
-  - [ ] Unmatched braces / parentheses
+- [x] **Syntax** (Tree-sitter, <20ms, edited prim):
+  - [x] Unmatched braces / parentheses
   - [ ] Missing prim name after specifier
   - [ ] Invalid token in value position
   - [ ] Malformed SdfPath strings
 
 - [ ] **Semantic** (Prim Index + SchemaRegistry):
   - [ ] Unknown prim type name
-  - [ ] Attribute type mismatch
+  - [x] Attribute type mismatch
   - [ ] Duplicate prim path in file
   - [ ] Invalid metadata keys
-  - [ ] Unknown `apiSchemas` entry
+  - [x] Unknown `apiSchemas` entry
   - [ ] Relationship target not in local index
   - [ ] Variant selection references undefined variant
   - [ ] Non-uniform attribute inside `instanceable` prim (will be stripped)
@@ -274,20 +274,24 @@ PrimIndex
 
 ### 8.3 Go-To-Definition (`textDocument/definition`)
 
+- [ ] Op `references` → open target (size guard), jump to `def`
 - [ ] Prim path in `references` → open target (size guard), jump to `def`
 - [ ] Prim path in `inherits` / `specializes`
 - [ ] Prim path in `payload` → open with size guard
 - [ ] Relationship target path
 - [ ] Attribute connection path
 - [ ] `variantSet` name
+- [x] Asset path → open file; payloads, references and subLayers
 - [ ] Asset path → open file; binary → virtual read-only document
 
 ---
 
 ### 8.4 Hover Documentation (`textDocument/hover`)
 
-- [ ] Prim type name → schema description, C++ class, inheritance chain
-- [ ] Attribute name → type sig, variability, default, docstring
+- [x] Prim type name → schema class name and description
+- [ ] Prim type name → class inheritance chain
+- [x] Attribute name → type sig, default, docstring
+- [ ] Attribute name → variability
 - [ ] Attribute value → parsed value, type, units
 - [ ] Composition arc keyword → LIVRPS position explanation
 - [ ] `apiSchemas` entry → description, contributed attributes
@@ -301,7 +305,9 @@ PrimIndex
 
 ---
 
-### 8.5 Semantic Token Modifiers (Visual Dimming)
+### 8.5 Semantic Tokens & Modifiers (Visual Dimming)
+
+- [x] **Base semantic tokens** — server sends `textDocument/semanticTokens` for prims, attributes, paths, keywords, etc. (viewport-scoped when applicable).
 
 All dimming uses `textDocument/semanticTokens/range` (viewport-scoped).
 Custom modifiers declared in `SemanticTokensLegend.tokenModifiers`.
@@ -361,7 +367,6 @@ All categories independently toggled via `usdLsp.hints.*`.
   → `float[] points = [...] ⟨ 3,456 ⟩`  (large arrays async, see §5.3)
 - [ ] **Time sample count** → `float xformOp:rotateX.timeSamples = { ⟨ 240 samples ⟩`
 - [ ] **Allowed token values** → `uniform token purpose ⟨ "default"|"render"|"proxy"|"guide" ⟩`
-- [ ] **Shader input type** → `inputs:roughness = 0.4 ⟨ float ⟩`
 
 #### Prim & Composition
 - [ ] **Active variant selection** → `variantSet "shading" ⟨ selected: "plastic" ⟩`
@@ -370,7 +375,6 @@ All categories independently toggled via `usdLsp.hints.*`.
 
 #### PointInstancer
 - [ ] **Instance count** → `def PointInstancer "Trees" ⟨ 1,243 instances ⟩`
-- [ ] **Prototype list** → `rel prototypes = [...] ⟨ Oak · Pine · Birch ⟩`
 - [ ] **Per-prototype usage** → `def Xform "Oak" ⟨ 847 instances ⟩`
 
 #### Native Instance (instanceable)
@@ -381,6 +385,10 @@ All categories independently toggled via `usdLsp.hints.*`.
 ---
 
 ### 8.7 Formatting (`textDocument/formatting` + `textDocument/rangeFormatting`)
+
+Initial approach is to use SdfLayer to format the text, this may not work for partial formatting or incomplete usda files.
+
+#### Alternative formatting approach
 
 The formatter walks the Tree-sitter **concrete** syntax tree (CST), which includes
 every whitespace token and comment — essential for a comment-preserving formatter.
@@ -461,7 +469,6 @@ every whitespace token and comment — essential for a comment-preserving format
 **Schema & Authoring**
 - [ ] Add missing required attributes (schema defaults)
 - [ ] Apply API schema (insert contributed attributes)
-- [ ] Change prim specifier (`def` ↔ `over` ↔ `class`)
 
 **Composition**
 - [ ] Extract prim to file + replace with `references` arc
@@ -510,14 +517,15 @@ every whitespace token and comment — essential for a comment-preserving format
 - [ ] Input driver → `inputs:roughness.connect = <...> ⟨ ← UsdPreviewSurface ⟩`
 - [ ] Output consumers → `outputs:surface ⟨ → 2 consumers ⟩`
 - [ ] Unconnected required input → `⟨ ⚠ no value or connection ⟩`
-- [ ] `info:id` hover → shader's registered input/output signature
+- [ ] Shader with `info:id` hover → shader's documentation
+- [ ] Shader with `info:id` hover input/output → sdr documentation
 
 ---
 
 ## 9. Phase 2 Capabilities
 
 - [ ] `textDocument/documentSymbol` — prim tree outline with icons per prim type
-- [ ] `textDocument/references` — find all prims referencing/inheriting a given prim
+- [ ] `textDocument/references` — find all prims referencing/inheriting a given prim (asset paths)
 - [ ] `textDocument/foldingRange` — fold prim bodies, metadata, time sample blocks
 - [ ] `textDocument/selectionRange` — smart expand: value → attribute → prim → file
 - [ ] `textDocument/linkedEditingRange` — keep variantSet name in sync with selections
@@ -535,6 +543,7 @@ every whitespace token and comment — essential for a comment-preserving format
 | JSON-RPC / LSP | Hand-written wrapper (~200 lines) |
 | JSON | `nlohmann/json` or `rapidjson` |
 | Tree-sitter | `tree-sitter` C library (submodule) |
+| Tree-sitter-USD | `tree-sitter-usd` Tree sitter module (submodule) |
 | Schema introspection | `pxr::UsdSchemaRegistry`, `pxr::SdfSchema` |
 | Compliance validation | `pxr::UsdUtils::ComplianceChecker` |
 | Referenced file reading | `pxr::SdfLayer` (LRU, lazy) |
@@ -688,17 +697,17 @@ Low-Pri Thread:  SdfLayer opens · VirtualDoc generation · ComplianceChecker (f
 
 ## 13. Phased Delivery
 
-| Phase | Deliverables | Effort |
-|---|---|---|
-| **0 — Scaffold** | Transport + dispatcher + document store + logging | 1–2 wks |
-| **1 — Prim Index** | Tree-sitter grammar + PrimIndexBuilder (visibility/purpose aware) + large arrays | 2–3 wks |
-| **2 — Visual Features** | Semantic tokens (range), inactive/invisible/purpose dimming, folding | 2–3 wks |
-| **3 — Diagnostics** | Schema registry, type errors, compliance checker, prioritized delivery | 2–3 wks |
-| **4 — Completion** | Schema-aware completions, asset paths, SdfPath completions | 2–3 wks |
-| **5 — Navigation** | Go-to-definition, workspace index, virtual docs for binary files | 2–3 wks |
-| **6 — Hover + Hints** | Hover docs, all inlay hints (viewport-scoped, large-array aware) | 2–3 wks |
-| **7 — Formatting** | CST pretty-printer, range formatting, format-on-save | 2–3 wks |
-| **8 — Rich Actions** | Code actions, color provider, type hierarchy, shader hints | 3–4 wks |
-| **9 — Rename** | Fast-path rename + UsdNamespaceEditor path + relocates option | 2–3 wks |
-| **10 — Stage Enrichment** | Opt-in Stage: composed visibility/inactivity, instance proxy hints | 2–3 wks |
-| **11 — Polish** | References, document symbols, linked editing, workspace diagnostics | 3–4 wks |
+| Phase | Deliverables | Effort | Status |
+|---|---|---|---|
+| **0 — Scaffold** | Transport + dispatcher + document store + logging | 1–2 wks | Done |
+| **1 — Prim Index** | Tree-sitter grammar + PrimIndexBuilder (visibility/purpose aware) + large arrays | 2–3 wks | Done |
+| **2 — Visual Features** | Semantic tokens (range), inactive/invisible/purpose dimming, folding | 2–3 wks | Partial (semantic tokens) |
+| **3 — Diagnostics** | Schema registry, type errors, compliance checker, prioritized delivery | 2–3 wks | Partial (parse + schema type mismatch) |
+| **4 — Completion** | Schema-aware completions, asset paths, SdfPath completions | 2–3 wks | — |
+| **5 — Navigation** | Go-to-definition, workspace index, virtual docs for binary files | 2–3 wks | Partial (go-to-def, go-to-type-def, find refs for asset paths) |
+| **6 — Hover + Hints** | Hover docs, all inlay hints (viewport-scoped, large-array aware) | 2–3 wks | Partial (hover) |
+| **7 — Formatting** | CST pretty-printer, range formatting, format-on-save | 2–3 wks | — |
+| **8 — Rich Actions** | Code actions, color provider, type hierarchy, shader hints | 3–4 wks | — |
+| **9 — Rename** | Fast-path rename + UsdNamespaceEditor path + relocates option | 2–3 wks | — |
+| **10 — Stage Enrichment** | Opt-in Stage: composed visibility/inactivity, instance proxy hints | 2–3 wks | — |
+| **11 — Polish** | References, document symbols, linked editing, workspace diagnostics | 3–4 wks | — |

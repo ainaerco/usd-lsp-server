@@ -1,0 +1,10 @@
+# Shader prim (UsdTransform2d) for hover / SDR docs tests
+def "Root"
+{
+    def Shader "Tx"
+    {
+        token info:id = "UsdTransform2d"
+        float2 inputs:in
+        float2 outputs:result
+    }
+}

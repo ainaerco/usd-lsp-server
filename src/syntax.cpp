@@ -367,7 +367,7 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
         if(!ts_node_is_null(typeNameNode))
             prim.setTypeNameRange(nodeToTextRange(typeNameNode));
 
-        out.prims.push_back(std::move(prim));
+        std::optional<std::string> shaderId;
         for(TSNode blockNode : blockNodes)
         {
             /* Use child_count so we see repeat/wrapper nodes even if anonymous. */
@@ -403,6 +403,8 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                             prop.setDefaultValue(std::move(attrValue));
                             prop.setValueRange(attrValueRange);
                         }
+                        if(attrName == "info:id" && prop.defaultValue().has_value())
+                            shaderId = prop.defaultValue();
                         out.properties.push_back(std::move(prop));
                     }
                 }
@@ -472,49 +474,12 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                 }
             }
         }
+        if(shaderId.has_value())
+            prim.setShaderId(shaderId);
+        out.prims.push_back(std::move(prim));
         return;
     }
-    if(std::strcmp(type, "block") == 0)
-    {
-        const uint32_t n = ts_node_named_child_count(node);
-        for(uint32_t i = 0; i < n; ++i)
-            extractPrimsAndPropertiesRecursive(ts_node_named_child(node, i),
-                                               text,
-                                               filePath,
-                                               parentPath,
-                                               out);
-        return;
-    }
-    /* When we recurse into block_repeat1, we get attribute_assignment/attribute_declaration
-     * as the node; handle them here using parentPath as the owning prim. */
-    if(std::strcmp(type, "attribute_declaration") == 0 ||
-       std::strcmp(type, "attribute_assignment") == 0)
-    {
-        if(!parentPath.empty())
-        {
-            TSNode typeNode = findChildByType(node, "attribute_type");
-            std::string attrType = nodeText(typeNode, text);
-            TSNode nameNode = findChildByType(node, "qualified_identifier");
-            if(ts_node_is_null(nameNode))
-                nameNode = findChildByType(node, "identifier");
-            std::string attrName = nodeText(nameNode, text);
-            if(!attrName.empty())
-            {
-                PropertySymbol prop(parentPath, attrName, attrType, filePath, nodeToTextRange(node));
-                if(!ts_node_is_null(typeNode))
-                    prop.setTypeRange(nodeToTextRange(typeNode));
-                std::string attrValue;
-                TextRange attrValueRange;
-                if(getAttributeValueNode(node, text, &attrValue, &attrValueRange))
-                {
-                    prop.setDefaultValue(std::move(attrValue));
-                    prop.setValueRange(attrValueRange);
-                }
-                out.properties.push_back(std::move(prop));
-            }
-        }
-        return;
-    }
+
     const uint32_t n = ts_node_child_count(node);
     for(uint32_t i = 0; i < n; ++i)
         extractPrimsAndPropertiesRecursive(ts_node_child(node, i), text, filePath, parentPath, out);

@@ -227,6 +227,33 @@ TEST(Navigation, GetHover_ApiSchemaAttribute_IncludesDocsWhenAdapterProvides)
     }
 }
 
+TEST(Navigation, GetHover_ShaderInputOutput_UsdTransform2d_IncludesSdrDocsWhenAvailable)
+{
+    std::string text = readFile("fixtures/shader.usda");
+    if(text.empty())
+        GTEST_SKIP() << "fixtures/shader.usda not found (run from build/tests)";
+    Document doc(text, "fixtures/shader.usda");
+    doc.getParseResult();
+    // Hover on inputs:in
+    std::size_t posIn = text.find("inputs:in");
+    ASSERT_NE(posIn, std::string::npos);
+    auto [lineIn, colIn] = offsetToPoint(text, posIn);
+    std::optional<HoverInfo> hoverIn = getHover(doc, lineIn, colIn);
+    ASSERT_TRUE(hoverIn.has_value()) << "hover on inputs:in should return value";
+    EXPECT_FALSE(hoverIn->contents.empty());
+    EXPECT_NE(hoverIn->contents.find("inputs:in"), std::string::npos)
+        << "hover should show the attribute name";
+    // When SDR docs exist and info:id is on same prim, hover includes "Shader (SDR)" section.
+    // Hover on outputs:result
+    std::size_t posOut = text.find("outputs:result");
+    ASSERT_NE(posOut, std::string::npos);
+    auto [lineOut, colOut] = offsetToPoint(text, posOut);
+    std::optional<HoverInfo> hoverOut = getHover(doc, lineOut, colOut);
+    ASSERT_TRUE(hoverOut.has_value()) << "hover on outputs:result should return value";
+    EXPECT_FALSE(hoverOut->contents.empty());
+    EXPECT_NE(hoverOut->contents.find("outputs:result"), std::string::npos);
+}
+
 TEST(Navigation, ResolveReferences_AssetPath_ReturnsCurrentAndMatching)
 {
     const char* usda1 = R"usda(

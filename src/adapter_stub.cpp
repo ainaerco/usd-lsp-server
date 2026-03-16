@@ -65,3 +65,27 @@ std::optional<std::vector<std::string>> listShaderNodeNames()
 {
     return std::nullopt;
 }
+
+std::optional<std::string> getShaderAttributeDocs(const std::string& /*shaderId*/,
+                                                  const std::string& /*propertyName*/)
+{
+    return std::nullopt;
+}
+
+std::optional<std::string> getShaderAttributeExpectedType(const std::string& /*shaderId*/,
+                                                          const std::string& /*propertyName*/)
+{
+    return std::nullopt;
+}
+
+std::optional<std::string> getShaderAttributeDefault(const std::string& /*shaderId*/,
+                                                     const std::string& /*propertyName*/)
+{
+    return std::nullopt;
+}
+
+std::optional<std::vector<std::string>> getShaderAttributeAllowedTokens(
+    const std::string& /*shaderId*/, const std::string& /*propertyName*/)
+{
+    return std::nullopt;
+}

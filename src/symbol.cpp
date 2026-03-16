@@ -97,6 +97,16 @@ void PrimSymbol::setTypeNameRange(std::optional<TextRange> typeNameRange)
     m_typeNameRange = typeNameRange;
 }
 
+std::optional<std::string> PrimSymbol::shaderId() const
+{
+    return m_shaderId;
+}
+
+void PrimSymbol::setShaderId(std::optional<std::string> shaderId)
+{
+    m_shaderId = std::move(shaderId);
+}
+
 PropertySymbol::PropertySymbol(std::string primPath,
                                std::string propertyName,
                                std::string propertyType,

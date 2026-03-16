@@ -339,6 +339,45 @@ std::optional<HoverInfo> getHover(const Document& doc, int line, int column)
                         h.contents += "\n\n---\n\n";
                     h.contents += *attrDocs;
                 }
+                // Shader input/output attributes: show SDR docs and default (adapter strips
+                // inputs:/outputs: prefix).
+                if(primType == "Shader")
+                {
+                    std::optional<std::string> shaderId = owningPrim->shaderId();
+                    if(shaderId.has_value())
+                    {
+                        std::optional<std::string> sdrDefault =
+                            getShaderAttributeDefault(*shaderId, prop.propertyName());
+                        std::optional<std::vector<std::string>> sdrAllowed =
+                            getShaderAttributeAllowedTokens(*shaderId, prop.propertyName());
+                        std::optional<std::string> sdrDocs =
+                            getShaderAttributeDocs(*shaderId, prop.propertyName());
+                        bool hasDefault = sdrDefault.has_value() && !sdrDefault->empty();
+                        bool hasAllowed = sdrAllowed.has_value() && !sdrAllowed->empty();
+                        bool hasDocs = sdrDocs.has_value() && !sdrDocs->empty();
+                        if(hasDefault || hasAllowed || hasDocs)
+                        {
+                            if(!h.contents.empty())
+                                h.contents += "\n\n---\n\n";
+                            h.contents += "**Shader (SDR)**\n\n";
+                            if(hasDefault)
+                                h.contents += "**Default:** `" + *sdrDefault + "`\n\n";
+                            if(hasAllowed)
+                            {
+                                h.contents += "**Allowed:** ";
+                                for(std::size_t i = 0; i < sdrAllowed->size(); ++i)
+                                {
+                                    if(i > 0)
+                                        h.contents += ", ";
+                                    h.contents += "`" + (*sdrAllowed)[i] + "`";
+                                }
+                                h.contents += "\n\n";
+                            }
+                            if(hasDocs)
+                                h.contents += *sdrDocs;
+                        }
+                    }
+                }
             }
             return h;
         }

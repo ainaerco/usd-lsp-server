@@ -39,7 +39,7 @@ std::vector<LspDiagnostic> getDocumentDiagnostics(const Document& doc)
     }
 
     /* Schema diagnostics: attribute type mismatch with prim class definition (concrete + applied
-     * API). */
+     * API). For Shader prims with info:id, use SDR expected type for inputs:/outputs:. */
     for(const PropertySymbol& prop : syms.properties)
     {
         const std::string& primPath = prop.primPath();
@@ -58,29 +58,41 @@ std::vector<LspDiagnostic> getDocumentDiagnostics(const Document& doc)
         if(!owningPrim)
             continue;
 
-        std::optional<std::string> expected =
-            getAttributeExpectedType(owningPrim->typeName(), propertyName);
+        std::optional<std::string> expected;
+        const bool isShaderIO =
+            (propertyName.size() > 7 && propertyName.compare(0, 7, "inputs:") == 0) ||
+            (propertyName.size() > 8 && propertyName.compare(0, 8, "outputs:") == 0);
+        if(isShaderIO && owningPrim->shaderId().has_value())
+        {
+            expected = getShaderAttributeExpectedType(*owningPrim->shaderId(), propertyName);
+        }
         if(!expected.has_value())
         {
-            for(const std::string& schemaName : owningPrim->appliedAPISchemas())
+            expected = getAttributeExpectedType(owningPrim->typeName(), propertyName);
+            if(!expected.has_value())
             {
-                expected = getAttributeExpectedType(schemaName, propertyName);
-                if(expected.has_value())
-                    break;
+                for(const std::string& schemaName : owningPrim->appliedAPISchemas())
+                {
+                    expected = getAttributeExpectedType(schemaName, propertyName);
+                    if(expected.has_value())
+                        break;
+                }
             }
         }
-        if(!expected.has_value() || *expected == declaredType)
+        if(!expected.has_value() || declaredType.empty() || *expected == declaredType)
             continue;
 
         LspDiagnostic lsp;
         lsp.range = prop.typeRange().value_or(prop.range());
+        const bool fromShader = isShaderIO && owningPrim->shaderId().has_value();
         lsp.message = "Attribute '" + propertyName + "' expects type '" + *expected +
-                      "' according to schema, not '" + declaredType + "'";
+                      "' according to " + (fromShader ? "shader definition" : "schema") +
+                      ", not '" + declaredType + "'";
         lsp.severity = 2; /* Warning */
         out.push_back(std::move(lsp));
     }
 
-    /* Token attributes: check assigned value is in schema allowedTokens (concrete + applied API). */
+    /* Token attributes: check assigned value is in allowedTokens (shader SDR or schema). */
     for(const PropertySymbol& prop : syms.properties)
     {
         const std::string& primPath = prop.primPath();
@@ -105,15 +117,25 @@ std::vector<LspDiagnostic> getDocumentDiagnostics(const Document& doc)
         if(!owningPrim)
             continue;
 
-        std::optional<std::vector<std::string>> allowed =
-            getAttributeAllowedTokens(owningPrim->typeName(), propertyName);
+        std::optional<std::vector<std::string>> allowed;
+        bool fromShader = false;
+        if(owningPrim->typeName() == "Shader" && owningPrim->shaderId().has_value() &&
+           propertyName.size() > 7 && propertyName.compare(0, 7, "inputs:") == 0)
+        {
+            allowed = getShaderAttributeAllowedTokens(*owningPrim->shaderId(), propertyName);
+            fromShader = allowed.has_value() && !allowed->empty();
+        }
         if(!allowed.has_value() || allowed->empty())
         {
-            for(const std::string& schemaName : owningPrim->appliedAPISchemas())
+            allowed = getAttributeAllowedTokens(owningPrim->typeName(), propertyName);
+            if(!allowed.has_value() || allowed->empty())
             {
-                allowed = getAttributeAllowedTokens(schemaName, propertyName);
-                if(allowed.has_value() && !allowed->empty())
-                    break;
+                for(const std::string& schemaName : owningPrim->appliedAPISchemas())
+                {
+                    allowed = getAttributeAllowedTokens(schemaName, propertyName);
+                    if(allowed.has_value() && !allowed->empty())
+                        break;
+                }
             }
         }
         if(!allowed.has_value() || allowed->empty())
@@ -133,7 +155,8 @@ std::vector<LspDiagnostic> getDocumentDiagnostics(const Document& doc)
         LspDiagnostic lsp;
         lsp.range = prop.valueRange().value_or(prop.range());
         lsp.message = "Token attribute '" + propertyName + "' value \"" + *assigned +
-                      "\" is not in schema allowedTokens: [" + allowedList + "]";
+                      "\" is not in " + (fromShader ? "shader" : "schema") + " allowedTokens: [" +
+                      allowedList + "]";
         lsp.severity = 2; /* Warning */
         out.push_back(std::move(lsp));
     }

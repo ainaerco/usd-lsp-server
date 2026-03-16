@@ -36,6 +36,8 @@ public:
     std::optional<TextRange> appliedAPISchemaRange(std::size_t index) const;
     /** Range of the type name token in source (e.g. "Bla" in `def Bla "Root" {}`). */
     std::optional<TextRange> typeNameRange() const;
+    /** Shader ID from info:id attribute (Shader prims only). Set during symbol extraction. */
+    std::optional<std::string> shaderId() const;
 
     void setPrimPath(std::string primPath);
     void setFile(std::string file);
@@ -45,6 +47,7 @@ public:
     void setAppliedAPISchemas(std::vector<std::string> appliedAPISchemas);
     void setAppliedAPISchemaRanges(std::vector<TextRange> ranges);
     void setTypeNameRange(std::optional<TextRange> typeNameRange);
+    void setShaderId(std::optional<std::string> shaderId);
 
 private:
     std::string m_primPath;
@@ -55,6 +58,7 @@ private:
     std::optional<TextRange> m_typeNameRange;
     std::vector<std::string> m_appliedAPISchemas;
     std::vector<TextRange> m_appliedAPISchemaRanges;
+    std::optional<std::string> m_shaderId;
 };
 
 class PropertySymbol

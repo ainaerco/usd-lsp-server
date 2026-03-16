@@ -47,6 +47,11 @@ TEST(AdapterStub, ListShaderNodeNames_ReturnsNullopt)
     EXPECT_FALSE(listShaderNodeNames().has_value());
 }
 
+TEST(AdapterStub, GetShaderPropertyDocs_ReturnsNullopt)
+{
+    EXPECT_FALSE(getShaderAttributeDocs("UsdPreviewSurface", "roughness").has_value());
+}
+
 TEST(AdapterStub, IsValidAppliedAPISchema_ReturnsNullopt)
 {
     EXPECT_FALSE(isValidAppliedAPISchema("GeomModelAPI").has_value());

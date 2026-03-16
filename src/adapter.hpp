@@ -68,3 +68,35 @@ std::optional<bool> isValidAppliedAPISchema(const std::string& typeName);
 
 /** Optional: shader node names for discovery. Stub and initial real impl may return nullopt. */
 std::optional<std::vector<std::string>> listShaderNodeNames();
+
+/**
+ * SDR documentation for a shader input or output (hover).
+ * propertyName is the bare name (no "inputs:" or "outputs:" prefix).
+ * Returns nullopt if SDR is unavailable, shader ID not found, or property is not an input/output.
+ */
+std::optional<std::string> getShaderAttributeDocs(const std::string& shaderId,
+                                                  const std::string& propertyName);
+
+/**
+ * Expected type for a shader input or output from SDR (for diagnostics).
+ * propertyName can be "inputs:name" or "outputs:name" or bare "name"; prefix is stripped.
+ * Returns the Sdf type name (e.g. "float", "color3f", "float2") or nullopt if unknown.
+ */
+std::optional<std::string> getShaderAttributeExpectedType(const std::string& shaderId,
+                                                          const std::string& propertyName);
+
+/**
+ * Default value for a shader input or output from SDR (for hover).
+ * propertyName can be "inputs:name" or "outputs:name" or bare "name"; prefix is stripped.
+ * Returns a human-readable string of the default, or nullopt if none / unknown.
+ */
+std::optional<std::string> getShaderAttributeDefault(const std::string& shaderId,
+                                                     const std::string& propertyName);
+
+/**
+ * Allowed token values for a shader input from SDR (for hover).
+ * propertyName can be "inputs:name" or "outputs:name" or bare "name"; prefix is stripped.
+ * Returns nullopt if unknown or the property has no options (e.g. not a token input).
+ */
+std::optional<std::vector<std::string>>
+getShaderAttributeAllowedTokens(const std::string& shaderId, const std::string& propertyName);

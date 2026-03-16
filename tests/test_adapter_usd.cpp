@@ -107,6 +107,15 @@ TEST(AdapterUsd, ListShaderNodeNames_QueriesSdrRegistry)
         EXPECT_FALSE(n.empty()) << "Shader node name should not be empty";
 }
 
+TEST(AdapterUsd, UsdPreviewSurface_AccessibleFromSdrRegistry)
+{
+    // Standalone check: UsdPreviewSurface (built-in USD shader) is discoverable via SDR.
+    std::optional<std::vector<std::string>> names = listShaderNodeNames();
+    auto it = std::find(names->begin(), names->end(), "UsdPreviewSurface");
+    ASSERT_NE(it, names->end())
+        << "UsdPreviewSurface should be accessible from SDR registry (built-in UsdShade shader)";
+}
+
 TEST(AdapterUsd, IsValidAppliedAPISchema_GeomModelAPI_ReturnsTrue)
 {
     std::optional<bool> valid = isValidAppliedAPISchema("GeomModelAPI");
@@ -125,5 +134,30 @@ TEST(AdapterUsd, GetAttributeDocs_GeomModelAPI_ReturnsValue)
 {
     std::optional<std::string> docs = getAttributeDocs("GeomModelAPI", "model:cardGeometry");
     ASSERT_TRUE(docs.has_value()) << "GeomModelAPI.model:cardGeometry should be defined";
+    EXPECT_FALSE(docs->empty());
+}
+
+TEST(AdapterUsd, GetShaderPropertyDocs_UsdPreviewSurface_Roughness_ReturnsValue)
+{
+    std::optional<std::string> docs =
+        getShaderAttributeDocs("UsdPreviewSurface", "inputs:roughness");
+    if(!docs.has_value())
+        GTEST_SKIP() << "SdrRegistry unavailable or UsdPreviewSurface not found";
+    EXPECT_FALSE(docs->empty());
+}
+
+TEST(AdapterUsd, GetShaderPropertyDocs_UsdTransform2d_InputIn_ReturnsValue)
+{
+    std::optional<std::string> docs = getShaderAttributeDocs("UsdTransform2d", "inputs:in");
+    if(!docs.has_value())
+        GTEST_SKIP() << "SdrRegistry unavailable or UsdTransform2d not found";
+    EXPECT_FALSE(docs->empty());
+}
+
+TEST(AdapterUsd, GetShaderPropertyDocs_UsdTransform2d_OutputResult_ReturnsValue)
+{
+    std::optional<std::string> docs = getShaderAttributeDocs("UsdTransform2d", "outputs:result");
+    if(!docs.has_value())
+        GTEST_SKIP() << "SdrRegistry unavailable or UsdTransform2d not found";
     EXPECT_FALSE(docs->empty());
 }
