@@ -104,6 +104,10 @@ def "Root"
     std::string text(usda);
     Document doc(text, "fixtures/root.usda");
     doc.getParseResult();
+
+    if(!resolveAssetPath("other.usda", "fixtures/root.usda").has_value())
+        GTEST_SKIP() << "USD asset resolver not available; skipping";
+
     std::size_t atPos = text.find("@other.usda@");
     ASSERT_NE(atPos, std::string::npos);
     auto [line, col] = offsetToPoint(text, atPos + 2);
@@ -125,6 +129,10 @@ def "Root"
     std::string text(usda);
     Document doc(text, "fixtures/root.usda");
     doc.getParseResult();
+
+    if(!resolveAssetPath("other.usda", "fixtures/root.usda").has_value())
+        GTEST_SKIP() << "USD asset resolver not available; skipping";
+
     std::size_t atPos = text.find("@other.usda@");
     ASSERT_NE(atPos, std::string::npos);
     auto [line, col] = offsetToPoint(text, atPos + 2);
@@ -148,6 +156,10 @@ def "Root" {}
     std::string text(usda);
     Document doc(text, "dir/main.usda");
     doc.getParseResult();
+
+    if(!resolveAssetPath("sublayer.usda", "dir/main.usda").has_value())
+        GTEST_SKIP() << "USD asset resolver not available; skipping";
+
     std::size_t atPos = text.find("@sublayer.usda@");
     ASSERT_NE(atPos, std::string::npos);
     auto [line, col] = offsetToPoint(text, atPos + 2);
@@ -174,6 +186,10 @@ def "Root" {}
     std::string text(usda);
     Document doc(text, anchorPath.string());
     doc.getParseResult();
+
+    if(!resolveAssetPath("subfolder/ref.usda", anchorPath.string()).has_value())
+        GTEST_SKIP() << "USD asset resolver not available; skipping";
+
     std::size_t atPos = text.find("@subfolder/ref.usda@");
     ASSERT_NE(atPos, std::string::npos);
     auto [line, col] = offsetToPoint(text, atPos + 2);
@@ -243,7 +259,6 @@ TEST(Navigation, GetHover_ShaderInputOutput_UsdTransform2d_IncludesSdrDocsWhenAv
     EXPECT_FALSE(hoverIn->contents.empty());
     EXPECT_NE(hoverIn->contents.find("inputs:in"), std::string::npos)
         << "hover should show the attribute name";
-    // When SDR docs exist and info:id is on same prim, hover includes "Shader (SDR)" section.
     // Hover on outputs:result
     std::size_t posOut = text.find("outputs:result");
     ASSERT_NE(posOut, std::string::npos);

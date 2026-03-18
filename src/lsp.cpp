@@ -1,6 +1,7 @@
 #include "lsp.hpp"
 #include "adapter.hpp"
 #include "color_provider.hpp"
+#include "completion.hpp"
 #include "diagnostics.hpp"
 #include "document.hpp"
 #include "navigation.hpp"
@@ -220,6 +221,8 @@ json handleInitialize(int id)
     result["capabilities"]["documentLinkProvider"] = json::object();
     result["capabilities"]["hoverProvider"] = true;
     result["capabilities"]["textDocumentSync"] = 2;
+    result["capabilities"]["completionProvider"]["triggerCharacters"] =
+        json::array({"\"", "=", ":"});
     json legendTypes = json::array();
     for(std::size_t i = 0; i < g_semanticTokenTypeCount; ++i)
         legendTypes.push_back(g_semanticTokenTypes[i]);
@@ -229,6 +232,33 @@ json handleInitialize(int id)
     result["capabilities"]["semanticTokensProvider"]["range"] = true;
     result["capabilities"]["colorProvider"] = true;
     return result;
+}
+
+json handleCompletion(const json& params)
+{
+    std::string uri = params["textDocument"]["uri"].get<std::string>();
+    std::string key = normalizeDocUri(uri);
+    int line = params["position"]["line"].get<int>();
+    int column = params["position"]["character"].get<int>();
+    auto it = g_documents.find(key);
+    if(it == g_documents.end())
+        return json::array();
+
+    std::vector<CompletionItem> items = getCompletions(it->second, line, column);
+    json arr = json::array();
+    for(const CompletionItem& item : items)
+    {
+        json j;
+        j["label"] = item.label;
+        j["insertText"] = item.insertText;
+        j["textEdit"]["range"]["start"]["line"] = item.replaceRange.startLine;
+        j["textEdit"]["range"]["start"]["character"] = item.replaceRange.startColumn;
+        j["textEdit"]["range"]["end"]["line"] = item.replaceRange.endLine;
+        j["textEdit"]["range"]["end"]["character"] = item.replaceRange.endColumn;
+        j["textEdit"]["newText"] = item.insertText;
+        arr.push_back(std::move(j));
+    }
+    return arr;
 }
 
 void handleDidOpen(const json& params)
@@ -501,6 +531,8 @@ void runLspStdio()
             json result = nullptr;
             if(method == "initialize")
                 result = handleInitialize(id);
+            else if(method == "textDocument/completion")
+                result = handleCompletion(params);
             else if(method == "textDocument/definition")
                 result = handleDefinition(params);
             else if(method == "textDocument/typeDefinition")

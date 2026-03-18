@@ -323,15 +323,22 @@ TEST(Diagnostics, GetDocumentDiagnostics_ApiSchemaValid_NoSchemaDiagnostics)
 
 TEST(Diagnostics, GetDocumentDiagnostics_UnknownPrimType_ReportsWhenAdapterValidates)
 {
+    // If OpenUSD runtime/plugins aren't available, schema registry queries may be unavailable.
+    // In that case adapter validation isn't meaningful; skip.
+    if(!getSchemaDocs("Sphere").has_value())
+        GTEST_SKIP() << "USD schema registry not available; skipping";
     const char* usda = R"usda(
-def Bla "Root"
+#usda 1.0
+
+def NonExistentSchemaTypeXYZ "Root"
 {
 }
 )usda";
     Document doc(usda, "scene.usda");
     doc.getParseResult();
     std::vector<LspDiagnostic> diags = getDocumentDiagnostics(doc);
-    /* When adapter is real USD (provides schema), "Bla" is unknown and should be reported. */
+    /* When adapter is real USD (provides schema), "NonExistentSchemaTypeXYZ" is unknown and should
+     * be reported. */
     std::optional<std::string> expectedRadius = getAttributeExpectedType("Sphere", "radius");
     if(expectedRadius.has_value())
     {
@@ -339,14 +346,15 @@ def Bla "Root"
         for(const LspDiagnostic& d : diags)
         {
             if(d.message.find("not a registered prim type") != std::string::npos &&
-               d.message.find("Bla") != std::string::npos)
+               d.message.find("NonExistentSchemaTypeXYZ") != std::string::npos)
             {
                 found = true;
                 EXPECT_EQ(d.severity, 2) << "unknown prim type is Warning";
                 break;
             }
         }
-        ASSERT_TRUE(found) << "Expected diagnostic for unknown prim type 'Bla' when using USD "
+        ASSERT_TRUE(found) << "Expected diagnostic for unknown prim type "
+                              "'NonExistentSchemaTypeXYZ' when using USD "
                               "adapter. Got "
                            << diags.size() << " diagnostics.";
     }

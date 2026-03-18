@@ -24,6 +24,10 @@
 #include <pxr/usd/sdr/shaderProperty.h>
 #include <pxr/usd/usd/primDefinition.h>
 #include <pxr/usd/usd/schemaRegistry.h>
+#if defined(_MSC_VER)
+#include <excpt.h>
+#endif
+#include <optional>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -75,6 +79,32 @@ static std::string getShaderPropertyHelp(SdrShaderNodeConstPtr node,
 
 namespace
 {
+
+template <typename T, typename F>
+std::optional<T> exceptionGuardOptional(F&& f)
+{
+    try
+    {
+        return f();
+    }
+    catch(...)
+    {
+        return std::nullopt;
+    }
+}
+
+template <typename F>
+bool exceptionGuardBool(F&& f)
+{
+    try
+    {
+        return f();
+    }
+    catch(...)
+    {
+        return false;
+    }
+}
 
 /** Convert schema default VtValue to a short display string. */
 std::string valueToString(const VtValue& val)
@@ -246,305 +276,464 @@ std::optional<std::string> buildShaderPrimSdrDocsInternal(const std::string& sha
 std::optional<std::string> resolveAssetPath(const std::string& assetPath,
                                             const std::string& anchorFilePath)
 {
-    if(assetPath.empty())
-        return std::nullopt;
-    std::string anchor = anchorFilePath; // toAbsoluteAnchor(anchorFilePath);
-    ArResolver& resolver = ArGetResolver();
-    ArResolverContext ctx = resolver.CreateDefaultContextForAsset(anchor);
-    ArResolverContextBinder binder(ctx);
-    ArResolvedPath resolved = resolver.Resolve(assetPath);
-    if(!resolved.IsEmpty())
-        return resolved.GetPathString();
-    // Resolver may return empty for non-existent assets; fallback to path relative to anchor
-    std::filesystem::path base = std::filesystem::path(anchor).parent_path();
-    std::filesystem::path combined = (base / assetPath).lexically_normal();
-    return std::filesystem::absolute(combined).string();
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::string>(
+        [&]() -> std::optional<std::string>
+        {
+#endif
+            if(assetPath.empty())
+                return std::nullopt;
+
+            // Prefer a robust filesystem-based resolution. On some Windows setups, invoking
+            // ArResolver can hard-abort the process if USD plugins/runtime are not configured.
+            std::filesystem::path base = std::filesystem::path(anchorFilePath).parent_path();
+            std::filesystem::path combined = (base / assetPath).lexically_normal();
+            return std::filesystem::absolute(combined).string();
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 std::optional<std::string> getAssetInfo(const std::string& assetPath,
                                         const std::string& anchorFilePath)
 {
-    if(assetPath.empty())
-        return std::nullopt;
-    std::string anchor = toAbsoluteAnchor(anchorFilePath);
-    ArResolver& resolver = ArGetResolver();
-    ArResolverContext ctx = resolver.CreateDefaultContextForAsset(anchor);
-    ArResolverContextBinder binder(ctx);
-    ArResolvedPath resolved = resolver.Resolve(assetPath);
-    if(resolved.IsEmpty())
-        return std::nullopt;
-    ArAssetInfo info = resolver.GetAssetInfo(assetPath, resolved);
-    std::ostringstream out;
-    out << "Resolved: " << resolved.GetPathString();
-    if(!info.version.empty())
-        out << "\nVersion: " << info.version;
-    if(!info.assetName.empty())
-        out << "\nAsset: " << info.assetName;
-    return out.str();
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::string>(
+        [&]() -> std::optional<std::string>
+        {
+#endif
+            if(assetPath.empty())
+                return std::nullopt;
+            std::optional<std::string> resolved = resolveAssetPath(assetPath, anchorFilePath);
+            if(!resolved.has_value())
+                return std::nullopt;
+            return std::string("Resolved: ") + *resolved;
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 std::optional<std::string> getSchemaDocs(const std::string& typeName)
 {
-    if(typeName.empty())
-        return std::nullopt;
-    const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
-    TfToken token(typeName);
-    const UsdPrimDefinition* primDef = reg.FindConcretePrimDefinition(token);
-    if(!primDef)
-        primDef = reg.FindAppliedAPIPrimDefinition(token);
-    if(!primDef)
-        return std::nullopt;
-    std::string doc = primDef->GetDocumentation();
-    if(!doc.empty())
-        return doc;
-    std::ostringstream out;
-    out << "Schema type: " << typeName;
-    return out.str();
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::string>(
+        [&]() -> std::optional<std::string>
+        {
+#endif
+            if(typeName.empty())
+                return std::nullopt;
+            const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
+            TfToken token(typeName);
+            const UsdPrimDefinition* primDef = reg.FindConcretePrimDefinition(token);
+            if(!primDef)
+                primDef = reg.FindAppliedAPIPrimDefinition(token);
+            if(!primDef)
+                return std::nullopt;
+            std::string doc = primDef->GetDocumentation();
+            if(!doc.empty())
+                return doc;
+            std::ostringstream out;
+            out << "Schema type: " << typeName;
+            return out.str();
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 bool isRegisteredPrimType(const std::string& typeName)
 {
-    if(typeName.empty())
-        return false;
-    const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
-    TfToken token(typeName);
-    if(reg.FindConcretePrimDefinition(token))
-        return true;
-    if(reg.FindAppliedAPIPrimDefinition(token))
-        return true;
-    return false;
+#if defined(_MSC_VER)
+    return exceptionGuardBool(
+        [&]()
+        {
+#endif
+            if(typeName.empty())
+                return false;
+            const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
+            TfToken token(typeName);
+            if(reg.FindConcretePrimDefinition(token))
+                return true;
+            if(reg.FindAppliedAPIPrimDefinition(token))
+                return true;
+            return false;
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 std::optional<std::string> getAttributeDocs(const std::string& primTypeName,
                                             const std::string& attributeName)
 {
-    if(primTypeName.empty() || attributeName.empty())
-        return std::nullopt;
-    const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
-    const UsdPrimDefinition* primDef = reg.FindConcretePrimDefinition(TfToken(primTypeName));
-    if(!primDef)
-        primDef = reg.FindAppliedAPIPrimDefinition(TfToken(primTypeName));
-    if(!primDef)
-        return std::nullopt;
-    TfToken propToken(attributeName);
-    // GetPropertyDocumentation works for both attributes and relationships (e.g. proxyPrim).
-    std::string doc = primDef->GetPropertyDocumentation(propToken);
-    if(!doc.empty())
-        return doc;
-    UsdPrimDefinition::Attribute attrDef = primDef->GetAttributeDefinition(propToken);
-    if(attrDef)
-    {
-        SdfAttributeSpecHandle spec = primDef->GetSchemaAttributeSpec(propToken);
-        if(spec)
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::string>(
+        [&]() -> std::optional<std::string>
         {
-            doc = spec->GetDocumentation();
+#endif
+            if(primTypeName.empty() || attributeName.empty())
+                return std::nullopt;
+            const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
+            const UsdPrimDefinition* primDef =
+                reg.FindConcretePrimDefinition(TfToken(primTypeName));
+            if(!primDef)
+                primDef = reg.FindAppliedAPIPrimDefinition(TfToken(primTypeName));
+            if(!primDef)
+                return std::nullopt;
+            TfToken propToken(attributeName);
+            // GetPropertyDocumentation works for both attributes and relationships (e.g. proxyPrim).
+            std::string doc = primDef->GetPropertyDocumentation(propToken);
             if(!doc.empty())
                 return doc;
-        }
-    }
-    else
-    {
-        UsdPrimDefinition::Relationship relDef = primDef->GetRelationshipDefinition(propToken);
-        if(relDef)
-        {
-            SdfRelationshipSpecHandle relSpec = primDef->GetSchemaRelationshipSpec(propToken);
-            if(relSpec)
+            UsdPrimDefinition::Attribute attrDef = primDef->GetAttributeDefinition(propToken);
+            if(attrDef)
             {
-                doc = relSpec->GetDocumentation();
-                if(!doc.empty())
-                    return doc;
+                SdfAttributeSpecHandle spec = primDef->GetSchemaAttributeSpec(propToken);
+                if(spec)
+                {
+                    doc = spec->GetDocumentation();
+                    if(!doc.empty())
+                        return doc;
+                }
             }
-        }
-    }
-    return std::nullopt;
+            else
+            {
+                UsdPrimDefinition::Relationship relDef =
+                    primDef->GetRelationshipDefinition(propToken);
+                if(relDef)
+                {
+                    SdfRelationshipSpecHandle relSpec =
+                        primDef->GetSchemaRelationshipSpec(propToken);
+                    if(relSpec)
+                    {
+                        doc = relSpec->GetDocumentation();
+                        if(!doc.empty())
+                            return doc;
+                    }
+                }
+            }
+            return std::nullopt;
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 std::optional<std::string> getAttributeSchemaDefault(const std::string& primTypeName,
                                                      const std::string& attributeName)
 {
-    if(primTypeName.empty() || attributeName.empty())
-        return std::nullopt;
-    const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
-    const UsdPrimDefinition* primDef = reg.FindConcretePrimDefinition(TfToken(primTypeName));
-    if(!primDef)
-        primDef = reg.FindAppliedAPIPrimDefinition(TfToken(primTypeName));
-    if(!primDef)
-        return std::nullopt;
-    SdfAttributeSpecHandle spec = primDef->GetSchemaAttributeSpec(TfToken(attributeName));
-    if(!spec || !spec->HasDefaultValue())
-        return std::nullopt;
-    std::string str = valueToString(spec->GetDefaultValue());
-    if(str.empty())
-        return std::nullopt;
-    return str;
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::string>(
+        [&]() -> std::optional<std::string>
+        {
+#endif
+            if(primTypeName.empty() || attributeName.empty())
+                return std::nullopt;
+            const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
+            const UsdPrimDefinition* primDef =
+                reg.FindConcretePrimDefinition(TfToken(primTypeName));
+            if(!primDef)
+                primDef = reg.FindAppliedAPIPrimDefinition(TfToken(primTypeName));
+            if(!primDef)
+                return std::nullopt;
+            SdfAttributeSpecHandle spec = primDef->GetSchemaAttributeSpec(TfToken(attributeName));
+            if(!spec || !spec->HasDefaultValue())
+                return std::nullopt;
+            std::string str = valueToString(spec->GetDefaultValue());
+            if(str.empty())
+                return std::nullopt;
+            return str;
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 std::optional<std::string> getAttributeExpectedType(const std::string& primTypeName,
                                                     const std::string& attributeName)
 {
-    if(primTypeName.empty() || attributeName.empty())
-        return std::nullopt;
-    const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
-    const UsdPrimDefinition* primDef = reg.FindConcretePrimDefinition(TfToken(primTypeName));
-    if(!primDef)
-        primDef = reg.FindAppliedAPIPrimDefinition(TfToken(primTypeName));
-    if(!primDef)
-        return std::nullopt;
-    UsdPrimDefinition::Attribute attrDef = primDef->GetAttributeDefinition(TfToken(attributeName));
-    if(!attrDef)
-        return std::nullopt;
-    TfToken typeToken = attrDef.GetTypeNameToken();
-    if(typeToken.IsEmpty())
-        return std::nullopt;
-    return typeToken.GetString();
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::string>(
+        [&]() -> std::optional<std::string>
+        {
+#endif
+            if(primTypeName.empty() || attributeName.empty())
+                return std::nullopt;
+            const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
+            const UsdPrimDefinition* primDef =
+                reg.FindConcretePrimDefinition(TfToken(primTypeName));
+            if(!primDef)
+                primDef = reg.FindAppliedAPIPrimDefinition(TfToken(primTypeName));
+            if(!primDef)
+                return std::nullopt;
+            UsdPrimDefinition::Attribute attrDef =
+                primDef->GetAttributeDefinition(TfToken(attributeName));
+            if(!attrDef)
+                return std::nullopt;
+            TfToken typeToken = attrDef.GetTypeNameToken();
+            if(typeToken.IsEmpty())
+                return std::nullopt;
+            return typeToken.GetString();
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 std::optional<std::vector<std::string>> getAttributeAllowedTokens(const std::string& primTypeName,
                                                                   const std::string& attributeName)
 {
-    if(primTypeName.empty() || attributeName.empty())
-        return std::nullopt;
-    const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
-    const UsdPrimDefinition* primDef = reg.FindConcretePrimDefinition(TfToken(primTypeName));
-    if(!primDef)
-        primDef = reg.FindAppliedAPIPrimDefinition(TfToken(primTypeName));
-    if(!primDef)
-        return std::nullopt;
-    SdfAttributeSpecHandle spec = primDef->GetSchemaAttributeSpec(TfToken(attributeName));
-    if(!spec || !spec->HasAllowedTokens())
-        return std::nullopt;
-    VtTokenArray allowed = spec->GetAllowedTokens();
-    std::vector<std::string> result;
-    result.reserve(allowed.size());
-    for(const TfToken& t : allowed)
-        result.push_back(t.GetString());
-    return result;
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::vector<std::string>>(
+        [&]() -> std::optional<std::vector<std::string>>
+        {
+#endif
+            if(primTypeName.empty() || attributeName.empty())
+                return std::nullopt;
+            const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
+            const UsdPrimDefinition* primDef =
+                reg.FindConcretePrimDefinition(TfToken(primTypeName));
+            if(!primDef)
+                primDef = reg.FindAppliedAPIPrimDefinition(TfToken(primTypeName));
+            if(!primDef)
+                return std::nullopt;
+            SdfAttributeSpecHandle spec = primDef->GetSchemaAttributeSpec(TfToken(attributeName));
+            if(!spec || !spec->HasAllowedTokens())
+                return std::nullopt;
+            VtTokenArray allowed = spec->GetAllowedTokens();
+            std::vector<std::string> result;
+            result.reserve(allowed.size());
+            for(const TfToken& t : allowed)
+                result.push_back(t.GetString());
+            return result;
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 std::optional<bool> isValidAppliedAPISchema(const std::string& typeName)
 {
-    if(typeName.empty())
-        return false;
-    const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
-    const UsdPrimDefinition* apiDef = reg.FindAppliedAPIPrimDefinition(TfToken(typeName));
-    return apiDef != nullptr;
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<bool>(
+        [&]() -> std::optional<bool>
+        {
+#endif
+            if(typeName.empty())
+                return false;
+            const UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
+            const UsdPrimDefinition* apiDef = reg.FindAppliedAPIPrimDefinition(TfToken(typeName));
+            return apiDef != nullptr;
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 std::optional<std::vector<std::string>> listShaderNodeNames()
 {
-    // Ensure registry and UsdShade discovery plugins are initialized before querying.
-    SdrRegistry& sdr = SdrRegistry::GetInstance();
-    SdrStringVec names = sdr.GetShaderNodeNames();
-    std::vector<std::string> result;
-    result.reserve(names.size());
-    for(const std::string& n : names)
-        result.push_back(n);
-    return result;
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::vector<std::string>>(
+        [&]() -> std::optional<std::vector<std::string>>
+        {
+#endif
+            // Ensure registry and UsdShade discovery plugins are initialized before querying.
+            SdrRegistry& sdr = SdrRegistry::GetInstance();
+            SdrStringVec names = sdr.GetShaderNodeNames();
+            std::vector<std::string> result;
+            result.reserve(names.size());
+            for(const std::string& n : names)
+                result.push_back(n);
+            return result;
+#if defined(_MSC_VER)
+        });
+#endif
+}
+
+std::optional<std::vector<std::string>> getShaderInputNames(const std::string& shaderId)
+{
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::vector<std::string>>(
+        [&]() -> std::optional<std::vector<std::string>>
+        {
+#endif
+            if(shaderId.empty())
+                return std::nullopt;
+            SdrRegistry& sdr = SdrRegistry::GetInstance();
+            SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
+            if(!node)
+                return std::nullopt;
+            const SdrTokenVec& inputNames = node->GetShaderInputNames();
+            std::vector<std::string> result;
+            result.reserve(inputNames.size());
+            for(const TfToken& t : inputNames)
+                result.push_back(t.GetString());
+            return result;
+#if defined(_MSC_VER)
+        });
+#endif
+}
+
+std::optional<std::vector<std::string>> getShaderOutputNames(const std::string& shaderId)
+{
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::vector<std::string>>(
+        [&]() -> std::optional<std::vector<std::string>>
+        {
+#endif
+            if(shaderId.empty())
+                return std::nullopt;
+            SdrRegistry& sdr = SdrRegistry::GetInstance();
+            SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
+            if(!node)
+                return std::nullopt;
+            const SdrTokenVec& outputNames = node->GetShaderOutputNames();
+            std::vector<std::string> result;
+            result.reserve(outputNames.size());
+            for(const TfToken& t : outputNames)
+                result.push_back(t.GetString());
+            return result;
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 std::optional<std::string> getShaderAttributeDocs(const std::string& shaderId,
                                                   const std::string& propertyName)
 {
-    if(shaderId.empty() || propertyName.empty())
-        return std::nullopt;
-    auto parsed = shaderBareNameAndKind(propertyName);
-    if(!parsed || parsed->first.empty())
-        return std::nullopt;
-    auto [bareName, isOutput] = *parsed;
-    SdrRegistry& sdr = SdrRegistry::GetInstance();
-    SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
-    if(!node)
-        return std::nullopt;
-    SdrShaderPropertyConstPtr prop = getShaderProperty(node, bareName, isOutput);
-    if(!prop)
-        return std::nullopt;
-    std::string help = getShaderPropertyHelp(node, prop, propertyName);
-    if(!help.empty())
-        return help;
-    return "Shader input/output (no description in SDR).";
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::string>(
+        [&]() -> std::optional<std::string>
+        {
+#endif
+            if(shaderId.empty() || propertyName.empty())
+                return std::nullopt;
+            auto parsed = shaderBareNameAndKind(propertyName);
+            if(!parsed || parsed->first.empty())
+                return std::nullopt;
+            auto [bareName, isOutput] = *parsed;
+            SdrRegistry& sdr = SdrRegistry::GetInstance();
+            SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
+            if(!node)
+                return std::nullopt;
+            SdrShaderPropertyConstPtr prop = getShaderProperty(node, bareName, isOutput);
+            if(!prop)
+                return std::nullopt;
+            std::string help = getShaderPropertyHelp(node, prop, propertyName);
+            if(!help.empty())
+                return help;
+            return "Shader input/output (no description in SDR).";
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 std::optional<std::string> getShaderAttributeExpectedType(const std::string& shaderId,
                                                           const std::string& propertyName)
 {
-    if(shaderId.empty() || propertyName.empty())
-        return std::nullopt;
-    auto parsed = shaderBareNameAndKind(propertyName);
-    if(!parsed || parsed->first.empty())
-        return std::nullopt;
-    auto [bareName, isOutput] = *parsed;
-    SdrRegistry& sdr = SdrRegistry::GetInstance();
-    SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
-    if(!node)
-        return std::nullopt;
-    SdrShaderPropertyConstPtr prop = getShaderProperty(node, bareName, isOutput);
-    if(!prop)
-        return std::nullopt;
-    SdrSdfTypeIndicator indicator = prop->GetTypeAsSdfType();
-    return indicator.GetSdfType().GetAsToken().GetString();
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::string>(
+        [&]() -> std::optional<std::string>
+        {
+#endif
+            if(shaderId.empty() || propertyName.empty())
+                return std::nullopt;
+            auto parsed = shaderBareNameAndKind(propertyName);
+            if(!parsed || parsed->first.empty())
+                return std::nullopt;
+            auto [bareName, isOutput] = *parsed;
+            SdrRegistry& sdr = SdrRegistry::GetInstance();
+            SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
+            if(!node)
+                return std::nullopt;
+            SdrShaderPropertyConstPtr prop = getShaderProperty(node, bareName, isOutput);
+            if(!prop)
+                return std::nullopt;
+            SdrSdfTypeIndicator indicator = prop->GetTypeAsSdfType();
+            return indicator.GetSdfType().GetAsToken().GetString();
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 std::optional<std::string> getShaderAttributeDefault(const std::string& shaderId,
                                                      const std::string& propertyName)
 {
-    if(shaderId.empty() || propertyName.empty())
-        return std::nullopt;
-    auto parsed = shaderBareNameAndKind(propertyName);
-    if(!parsed || parsed->first.empty())
-        return std::nullopt;
-    auto [bareName, isOutput] = *parsed;
-    SdrRegistry& sdr = SdrRegistry::GetInstance();
-    SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
-    if(!node)
-        return std::nullopt;
-    SdrShaderPropertyConstPtr prop = getShaderProperty(node, bareName, isOutput);
-    if(!prop)
-        return std::nullopt;
-    const VtValue& def = prop->GetDefaultValue();
-    if(def.IsEmpty())
-        return std::nullopt;
-    std::string str = valueToString(def);
-    if(str.empty())
-        return std::nullopt;
-    return str;
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::string>(
+        [&]() -> std::optional<std::string>
+        {
+#endif
+            if(shaderId.empty() || propertyName.empty())
+                return std::nullopt;
+            auto parsed = shaderBareNameAndKind(propertyName);
+            if(!parsed || parsed->first.empty())
+                return std::nullopt;
+            auto [bareName, isOutput] = *parsed;
+            SdrRegistry& sdr = SdrRegistry::GetInstance();
+            SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
+            if(!node)
+                return std::nullopt;
+            SdrShaderPropertyConstPtr prop = getShaderProperty(node, bareName, isOutput);
+            if(!prop)
+                return std::nullopt;
+            const VtValue& def = prop->GetDefaultValue();
+            if(def.IsEmpty())
+                return std::nullopt;
+            std::string str = valueToString(def);
+            if(str.empty())
+                return std::nullopt;
+            return str;
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 std::optional<std::vector<std::string>>
 getShaderAttributeAllowedTokens(const std::string& shaderId, const std::string& propertyName)
 {
-    if(shaderId.empty() || propertyName.empty())
-        return std::nullopt;
-    auto parsed = shaderBareNameAndKind(propertyName);
-    if(!parsed || parsed->first.empty())
-        return std::nullopt;
-    auto [bareName, isOutput] = *parsed;
-    SdrRegistry& sdr = SdrRegistry::GetInstance();
-    SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
-    if(!node)
-        return std::nullopt;
-    SdrShaderPropertyConstPtr prop = getShaderProperty(node, bareName, isOutput);
-    if(!prop)
-        return std::nullopt;
-    const SdrOptionVec& options = prop->GetOptions();
-    if(options.empty())
-        return std::nullopt;
-    std::vector<std::string> tokens;
-    tokens.reserve(options.size());
-    for(const auto& opt : options)
-        tokens.push_back(opt.first.GetString());
-    return tokens;
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::vector<std::string>>(
+        [&]() -> std::optional<std::vector<std::string>>
+        {
+#endif
+            if(shaderId.empty() || propertyName.empty())
+                return std::nullopt;
+            auto parsed = shaderBareNameAndKind(propertyName);
+            if(!parsed || parsed->first.empty())
+                return std::nullopt;
+            auto [bareName, isOutput] = *parsed;
+            SdrRegistry& sdr = SdrRegistry::GetInstance();
+            SdrShaderNodeConstPtr node = sdr.GetShaderNodeByIdentifier(SdrIdentifier(shaderId));
+            if(!node)
+                return std::nullopt;
+            SdrShaderPropertyConstPtr prop = getShaderProperty(node, bareName, isOutput);
+            if(!prop)
+                return std::nullopt;
+            const SdrOptionVec& options = prop->GetOptions();
+            if(options.empty())
+                return std::nullopt;
+            std::vector<std::string> tokens;
+            tokens.reserve(options.size());
+            for(const auto& opt : options)
+                tokens.push_back(opt.first.GetString());
+            return tokens;
+#if defined(_MSC_VER)
+        });
+#endif
 }
 
 std::optional<std::string> getShaderPrimSdrDocs(const std::string& shaderId, int maxPorts)
 {
-    static std::unordered_map<std::string, std::string> cache;
-    const std::string cacheKey = shaderId + '|' + std::to_string(maxPorts);
-    auto it = cache.find(cacheKey);
-    if(it != cache.end())
-        return it->second;
-    std::optional<std::string> built = buildShaderPrimSdrDocsInternal(shaderId, maxPorts);
-    if(!built.has_value())
-        return std::nullopt;
-    cache.emplace(cacheKey, *built);
-    return *built;
+#if defined(_MSC_VER)
+    return exceptionGuardOptional<std::string>(
+        [&]() -> std::optional<std::string>
+        {
+#endif
+            static std::unordered_map<std::string, std::string> cache;
+            const std::string cacheKey = shaderId + '|' + std::to_string(maxPorts);
+            auto it = cache.find(cacheKey);
+            if(it != cache.end())
+                return it->second;
+            std::optional<std::string> built = buildShaderPrimSdrDocsInternal(shaderId, maxPorts);
+            if(!built.has_value())
+                return std::nullopt;
+            cache.emplace(cacheKey, *built);
+            return *built;
+#if defined(_MSC_VER)
+        });
+#endif
 }

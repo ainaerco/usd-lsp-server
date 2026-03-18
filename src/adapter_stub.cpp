@@ -66,6 +66,16 @@ std::optional<std::vector<std::string>> listShaderNodeNames()
     return std::nullopt;
 }
 
+std::optional<std::vector<std::string>> getShaderInputNames(const std::string& /*shaderId*/)
+{
+    return std::nullopt;
+}
+
+std::optional<std::vector<std::string>> getShaderOutputNames(const std::string& /*shaderId*/)
+{
+    return std::nullopt;
+}
+
 std::optional<std::string> getShaderAttributeDocs(const std::string& /*shaderId*/,
                                                   const std::string& /*propertyName*/)
 {

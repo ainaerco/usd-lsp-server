@@ -4,6 +4,9 @@ if(USE_OPENUSD)
     find_package(pxr CONFIG REQUIRED)
     add_library(usd_adapter STATIC adapter_usd.cpp)
     target_include_directories(usd_adapter PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    if(MSVC)
+        target_compile_options(usd_adapter PRIVATE /EHa)
+    endif()
     # OpenUSD/vcpkg export: prefer monolithic pxr::usd_ms, else component targets (names vary by build).
     # listShaderNodeNames() uses SdrRegistry; link sdr (defines it) and usdShade (registers shader plugins).
     # Use PUBLIC so executables (e.g. test_adapter_usd, usd-lsp-server) that link usd_adapter also link these.
@@ -39,7 +42,7 @@ else()
     target_include_directories(usd_adapter PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 
-add_library(usd_lsp_core STATIC color_provider.cpp diagnostics.cpp document.cpp navigation.cpp symbol.cpp syntax.cpp text_utils.cpp)
+add_library(usd_lsp_core STATIC color_provider.cpp completion.cpp diagnostics.cpp document.cpp navigation.cpp symbol.cpp syntax.cpp text_utils.cpp)
 target_include_directories(usd_lsp_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(usd_lsp_core PRIVATE tree-sitter-usd usd_adapter)
 

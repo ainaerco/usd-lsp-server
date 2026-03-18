@@ -69,6 +69,12 @@ std::optional<bool> isValidAppliedAPISchema(const std::string& typeName);
 /** Optional: shader node names for discovery. Stub and initial real impl may return nullopt. */
 std::optional<std::vector<std::string>> listShaderNodeNames();
 
+/** SDR shader input port names for a shader node identifier (bare names, no "inputs:" prefix). */
+std::optional<std::vector<std::string>> getShaderInputNames(const std::string& shaderId);
+
+/** SDR shader output port names for a shader node identifier (bare names, no "outputs:" prefix). */
+std::optional<std::vector<std::string>> getShaderOutputNames(const std::string& shaderId);
+
 /**
  * SDR documentation for a shader input or output (hover).
  * propertyName is the bare name (no "inputs:" or "outputs:" prefix).

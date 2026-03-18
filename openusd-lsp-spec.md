@@ -270,7 +270,7 @@ PrimIndex
 - [ ] After `references =` / `payload =` → file + prim path
 - [ ] In `variantSet` → existing variant names
 - [ ] Shader with info:id in sdr registry → registered input and output names
-- [ ] Shader, info:id attribute value → list of registered shader names from sdr registry
+- [x] Shader, info:id attribute value → list of registered shader names from sdr registry
 
 ---
 
