@@ -66,6 +66,9 @@ std::optional<std::vector<std::string>> getAttributeAllowedTokens(const std::str
  */
 std::optional<bool> isValidAppliedAPISchema(const std::string& typeName);
 
+/** List all registered concrete prim types in USD (for completion). */
+std::optional<std::vector<std::string>> listConcretePrimTypes();
+
 /** Optional: shader node names for discovery. Stub and initial real impl may return nullopt. */
 std::optional<std::vector<std::string>> listShaderNodeNames();
 

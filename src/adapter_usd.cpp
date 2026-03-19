@@ -1,6 +1,7 @@
 // Only this file may include OpenUSD/USD headers. No other source in the project may do so.
 #include "adapter.hpp"
 
+#include <cassert>
 #include <pxr/base/gf/vec2f.h>
 #include <pxr/base/gf/vec3f.h>
 #include <pxr/base/gf/vec4f.h>
@@ -23,6 +24,7 @@
 #include <pxr/usd/sdr/shaderNode.h>
 #include <pxr/usd/sdr/shaderProperty.h>
 #include <pxr/usd/usd/primDefinition.h>
+#include <pxr/usd/usd/schemaBase.h>
 #include <pxr/usd/usd/schemaRegistry.h>
 
 #include <filesystem>
@@ -161,7 +163,8 @@ std::string truncateString(const std::string& s, const std::size_t maxLen)
     return s.substr(0, maxLen - 1) + "…";
 }
 
-std::optional<std::string> buildShaderPrimSdrDocsInternal(const std::string& shaderId, const int maxPorts)
+std::optional<std::string> buildShaderPrimSdrDocsInternal(const std::string& shaderId,
+                                                          const int maxPorts)
 {
     if(shaderId.empty())
         return std::nullopt;
@@ -539,6 +542,31 @@ getShaderAttributeAllowedTokens(const std::string& shaderId, const std::string& 
     for(const auto& opt : options)
         tokens.push_back(opt.first.GetString());
     return tokens;
+}
+
+std::optional<std::vector<std::string>> listConcretePrimTypes()
+{
+    std::vector<std::string> result;
+
+    // Get all types derived from UsdTyped
+    std::set<TfType> types;
+    TfType::Find<UsdSchemaBase>().GetAllDerivedTypes(&types);
+
+    for(const TfType& t : types)
+    {
+        // Convert to schema name (may be empty for non-schema types)
+        const TfToken name = UsdSchemaRegistry::GetSchemaTypeName(t);
+        assert(!name.IsEmpty());
+
+        // Filter: only concrete prim types
+        if(UsdSchemaRegistry::IsConcrete(name))
+        {
+            result.push_back(name.GetString());
+        }
+    }
+    if(result.empty())
+        return std::nullopt;
+    return result;
 }
 
 std::optional<std::string> getShaderPrimSdrDocs(const std::string& shaderId, const int maxPorts)

@@ -1,0 +1,14 @@
+# Demo file for prim type completion
+# Place cursor after "def " to see completion list
+# Place cursor after "def S" to see filtered completion list
+
+def "Root"
+{
+    def      # Cursor here - should show all concrete prim types
+    
+    def S    # Cursor here - should show types starting with 'S' (Sphere, Shader, etc.)
+    
+    over     # Cursor here - should show all concrete prim types
+    
+    class    # Cursor here - should show all concrete prim types
+}

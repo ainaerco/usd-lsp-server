@@ -254,6 +254,72 @@ static void addShaderInfoIdCompletions(std::vector<CompletionItem>& out,
     (void)doc;
 }
 
+static void addPrimTypeCompletions(std::vector<CompletionItem>& out,
+                                   int line,
+                                   int column,
+                                   const std::string& lineText)
+{
+    // Check if cursor is after def, over, or class keyword
+    std::size_t tokenStart = 0;
+    const char* foundKeyword = nullptr;
+    const char* keywords[] = {"def", "over", "class"};
+
+    for(const char* keyword : keywords)
+    {
+        if(containsTokenBeforeCursor(lineText, column, keyword, &tokenStart))
+        {
+            foundKeyword = keyword;
+            break;
+        }
+    }
+
+    if(!foundKeyword)
+        return;
+
+    // Cursor must be after the keyword
+    int afterKeyword = static_cast<int>(tokenStart + std::strlen(foundKeyword));
+    if(column < afterKeyword)
+        return;
+
+    // Get all concrete prim types
+    std::optional<std::vector<std::string>> primTypesOpt = listConcretePrimTypes();
+    if(!primTypesOpt.has_value() || primTypesOpt->empty())
+        return;
+
+    // Determine replace range: from after keyword to cursor or end of current word
+    int minCol = afterKeyword;
+    int maxCol = static_cast<int>(lineText.size());
+
+    // Skip whitespace after keyword
+    while(minCol < maxCol &&
+          std::isspace(static_cast<unsigned char>(lineText[static_cast<std::size_t>(minCol)])))
+        ++minCol;
+
+    TextRange replace = wordReplaceRangeInLine(lineText, line, column, minCol, maxCol);
+
+    // Get current prefix for filtering
+    std::string prefix;
+    if(replace.startColumn >= 0 && replace.endColumn >= replace.startColumn &&
+       replace.endColumn <= static_cast<int>(lineText.size()))
+    {
+        prefix = lineText.substr(static_cast<std::size_t>(replace.startColumn),
+                                 static_cast<std::size_t>(replace.endColumn - replace.startColumn));
+    }
+
+    // Add completion items for matching prim types
+    for(const std::string& primType : *primTypesOpt)
+    {
+        if(!prefix.empty() && primType.rfind(prefix, 0) != 0)
+            continue;
+
+        CompletionItem item;
+        item.label = primType;
+        item.insertText = primType;
+        item.replaceRange = replace;
+        out.push_back(std::move(item));
+    }
+}
+
 static void addShaderPortCompletions(std::vector<CompletionItem>& out,
                                      const DocumentSymbols& syms,
                                      int line,
@@ -353,6 +419,7 @@ std::vector<CompletionItem> getCompletions(const Document& doc, int line, int co
 
     DocumentSymbols syms = doc.getSymbols();
 
+    addPrimTypeCompletions(out, line, column, lineText);
     addShaderInfoIdCompletions(out, doc, syms, line, column, lineText);
     addShaderPortCompletions(out, syms, line, column, lineText, false);
     addShaderPortCompletions(out, syms, line, column, lineText, true);

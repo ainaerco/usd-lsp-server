@@ -259,7 +259,7 @@ PrimIndex
 
 ### 8.2 Autocomplete (`textDocument/completion`)
 
-- [ ] After `def` / `over` / `class` → registered prim type names
+- [x] After `def` / `over` / `class` → registered prim type names
 - [ ] Inside prim body → attribute types, `rel`, `variantSet`, metadata keys
 - [ ] After attribute type → namespace prefixes
 - [ ] After `=` → type-appropriate literals; token attrs show allowed values

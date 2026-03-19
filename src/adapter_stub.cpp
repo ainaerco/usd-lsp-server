@@ -61,6 +61,11 @@ std::optional<bool> isValidAppliedAPISchema(const std::string& /*typeName*/)
     return std::nullopt;
 }
 
+std::optional<std::vector<std::string>> listConcretePrimTypes()
+{
+    return std::nullopt;
+}
+
 std::optional<std::vector<std::string>> listShaderNodeNames()
 {
     return std::nullopt;
