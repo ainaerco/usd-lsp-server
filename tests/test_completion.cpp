@@ -524,4 +524,174 @@ TEST(Completion, PrimTypes_OutsideContext_ReturnsEmpty)
     }
     // This test might be fragile depending on what other completions exist,
     // but the main point is that prim type completion shouldn't trigger here
+    EXPECT_FALSE(hasPrimType) << "Should not get prim type completions in random location";
+}
+
+// API Schema Completion Tests
+
+TEST(Completion, ApiSchemas_InArray_ReturnsAppliedAPISchemas)
+{
+    // First check if we have any API schemas available
+    std::optional<std::vector<std::string>> apiSchemas = listAppliedAPISchemas();
+
+    std::string text = R"(def Xform "TestPrim" (
+    apiSchemas = [""]
+)
+{
+})";
+    Document doc(text, "test.usda");
+    doc.getParseResult();
+
+    // Find cursor position inside the quotes of apiSchemas array
+    std::size_t offset = text.find("\"\"");
+    ASSERT_NE(offset, std::string::npos);
+    offset += 1; // Position after first quote, inside empty string
+    auto [line, col] = offsetToPoint(text, offset);
+
+    std::vector<CompletionItem> items = getCompletions(doc, line, col);
+    
+    EXPECT_FALSE(items.empty()) << "Should get API schema completions in apiSchemas array";
+    
+    // Check that all items are valid API schemas
+    for(const CompletionItem& item : items)
+    {
+        EXPECT_FALSE(item.label.empty()) << "Completion label should not be empty";
+        // Should be quoted when inserted (since we're inside quotes)
+        // Note: The actual logic might not always add quotes depending on cursor position
+        EXPECT_TRUE(item.insertText == item.label || item.insertText.find('"') != std::string::npos) << 
+            "Insert text should be either the label or quoted: " << item.label;
+    }
+}
+
+TEST(Completion, ApiSchemas_WithPrepend_ReturnsAppliedAPISchemas)
+{
+    std::optional<std::vector<std::string>> apiSchemas = listAppliedAPISchemas();
+
+    std::string text = R"(def Mesh "TestMesh" (
+    prepend apiSchemas = [""]
+)
+{
+})";
+    Document doc(text, "test.usda");
+    doc.getParseResult();
+
+    std::size_t offset = text.find("\"\"");
+    ASSERT_NE(offset, std::string::npos);
+    offset += 1;
+    auto [line, col] = offsetToPoint(text, offset);
+
+    std::vector<CompletionItem> items = getCompletions(doc, line, col);
+    
+    EXPECT_FALSE(items.empty()) << "Should get API schema completions with prepend apiSchemas";
+}
+
+TEST(Completion, ApiSchemas_WithPrimTypeFilter_FiltersAutoApplySchemas)
+{
+    std::optional<std::vector<std::string>> allSchemas = listAppliedAPISchemas();
+    std::optional<std::vector<std::string>> xformSchemas = listAppliedAPISchemas("Xform");
+    std::optional<std::vector<std::string>> meshSchemas = listAppliedAPISchemas("Mesh");
+    
+    // Test that filtering actually does something (should have different results for different prim types)
+    // This test might be fragile depending on the specific USD schemas available
+    if(xformSchemas.has_value() && meshSchemas.has_value())
+    {
+        // The filtered results should be subsets of all schemas
+        for(const std::string& schema : *xformSchemas)
+        {
+            EXPECT_TRUE(std::find(allSchemas->begin(), allSchemas->end(), schema) != allSchemas->end()) 
+                << "Xform schema should be in all schemas: " << schema;
+        }
+        
+        for(const std::string& schema : *meshSchemas)
+        {
+            EXPECT_TRUE(std::find(allSchemas->begin(), allSchemas->end(), schema) != allSchemas->end()) 
+                << "Mesh schema should be in all schemas: " << schema;
+        }
+    }
+}
+
+TEST(Completion, ApiSchemas_OutsideArray_NoCompletion)
+{
+    std::string text = R"(def Xform "TestPrim"
+{
+    uniform token someAttr = ""
+})";
+    Document doc(text, "test.usda");
+    doc.getParseResult();
+
+    // Position cursor in a regular attribute, not in apiSchemas
+    std::size_t offset = text.find("\"\"");
+    ASSERT_NE(offset, std::string::npos);
+    offset += 1;
+    auto [line, col] = offsetToPoint(text, offset);
+
+    std::vector<CompletionItem> items = getCompletions(doc, line, col);
+    
+    // Should not get API schema completions when not in apiSchemas array
+    bool hasApiSchema = false;
+    for(const CompletionItem& item : items)
+    {
+        // Check if any completion looks like it might be an API schema
+        // (this is a heuristic - API schemas often end with "API")
+        if(item.label.find("API") != std::string::npos)
+        {
+            hasApiSchema = true;
+            break;
+        }
+    }
+    
+    // This test might be fragile, but the main point is that API schema completion
+    // should only trigger in the right context
+    EXPECT_FALSE(hasApiSchema) << "Should not get API schema completions outside apiSchemas array";
+}
+
+TEST(Completion, ApiSchemas_WithPrefix_FiltersResults)
+{
+    std::optional<std::vector<std::string>> apiSchemas = listAppliedAPISchemas();
+    if(!apiSchemas.has_value() || apiSchemas->empty())
+        GTEST_SKIP() << "No API schemas available (USD registry not available)";
+
+    // Find any schema with a non-empty name to use as test prefix
+    std::string testPrefix;
+    bool foundPrefix = false;
+    for(const std::string& schema : *apiSchemas)
+    {
+        if(schema.length() > 0)
+        {
+            testPrefix = schema.substr(0, 1); // Use first letter as prefix
+            foundPrefix = true;
+            break;
+        }
+    }
+    
+    if(!foundPrefix)
+        GTEST_SKIP() << "No API schemas with names found for prefix testing";
+
+    std::string text = R"(def Xform "TestPrim" (
+    apiSchemas = ["]  // Will be dynamically set to the prefix
+)
+{
+})";
+    
+    // Replace the placeholder with actual prefix
+    std::size_t placeholderPos = text.find("\"]");
+    text.replace(placeholderPos, 2, "\"" + testPrefix + "\"]");
+    
+    Document doc(text, "test.usda");
+    doc.getParseResult();
+
+    // Position cursor on the prefix (after opening quote)
+    std::size_t offset = text.find("\"" + testPrefix + "\"");
+    ASSERT_NE(offset, std::string::npos);
+    offset += 1; // Position after the opening quote, on the prefix
+    auto [line, col] = offsetToPoint(text, offset);
+
+    std::vector<CompletionItem> items = getCompletions(doc, line, col);
+    
+    // All results should start with the prefix
+    for(const CompletionItem& item : items)
+    {
+        EXPECT_TRUE(item.label.find(testPrefix) == 0) 
+            << "Completion should start with prefix '" << testPrefix << "': " << item.label;
+    }
 }

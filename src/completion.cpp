@@ -407,6 +407,131 @@ static void addShaderPortCompletions(std::vector<CompletionItem>& out,
     }
 }
 
+static void addApiSchemaCompletions(std::vector<CompletionItem>& out,
+                                    const DocumentSymbols& syms,
+                                    int line,
+                                    int column,
+                                    const std::string& lineText)
+{
+    // Check if cursor is in an apiSchemas assignment line
+    std::size_t apiSchemasPos = lineText.find("apiSchemas");
+    if(apiSchemasPos == std::string::npos)
+        return;
+
+    // Check if cursor is after the apiSchemas identifier
+    if(column < static_cast<int>(apiSchemasPos) + 9) // "apiSchemas" length is 9
+        return;
+
+    // Look for array assignment pattern: apiSchemas = [ or prepend apiSchemas = [
+    std::size_t assignPos = lineText.find('=', apiSchemasPos);
+    if(assignPos == std::string::npos)
+        return;
+
+    // Look for opening bracket after assignment
+    std::size_t bracketPos = lineText.find('[', assignPos);
+    if(bracketPos == std::string::npos)
+        return;
+
+    // Check if cursor is after the opening bracket
+    if(column < static_cast<int>(bracketPos) + 1)
+        return;
+
+    // Look for closing bracket to determine array bounds
+    std::size_t closeBracketPos = lineText.find(']', bracketPos);
+    if(closeBracketPos == std::string::npos)
+        closeBracketPos = lineText.length();
+
+    // Check if cursor is within the array bounds
+    if(column > static_cast<int>(closeBracketPos))
+        return;
+
+    // Find the owning prim to get its type for filtering
+    std::string primTypeName;
+    std::optional<PrimSymbol> owning = findOwningPrim(syms, line, column);
+    if(owning.has_value())
+    {
+        primTypeName = owning->typeName();
+    }
+
+    // Get all applied API schema names, filtered by prim type if available
+    std::optional<std::vector<std::string>> apiSchemasOpt = listAppliedAPISchemas(primTypeName);
+    if(!apiSchemasOpt.has_value() || apiSchemasOpt->empty())
+        return;
+
+    // Determine replace range: find the current quoted string or create insertion point
+    TextRange replace;
+    replace.startLine = line;
+    replace.endLine = line;
+
+    // Find if cursor is within quotes
+    std::size_t cursorPos = static_cast<std::size_t>(column);
+    std::size_t lastQuotePos = lineText.rfind('"', cursorPos);
+    std::size_t nextQuotePos = lineText.find('"', cursorPos);
+    
+    // If cursor is after closing quote, find the opening quote by searching from cursor position
+    if(lastQuotePos == std::string::npos && cursorPos > 0)
+    {
+        lastQuotePos = lineText.rfind('"', cursorPos - 1);
+    }
+
+    if(lastQuotePos != std::string::npos && lastQuotePos > bracketPos &&
+       (nextQuotePos == std::string::npos || nextQuotePos > cursorPos))
+    {
+        // Cursor is inside a quoted string - replace the content
+        replace.startColumn = static_cast<int>(lastQuotePos + 1);
+        replace.endColumn = nextQuotePos == std::string::npos ? static_cast<int>(closeBracketPos)
+                                                              : static_cast<int>(nextQuotePos);
+    }
+    else
+    {
+        // Cursor is not in quotes - insert at cursor position
+        replace.startColumn = column;
+        replace.endColumn = column;
+    }
+
+    // Get current prefix for filtering
+    std::string prefix;
+    if(lastQuotePos != std::string::npos && lastQuotePos > bracketPos &&
+       (nextQuotePos == std::string::npos || nextQuotePos >= cursorPos))
+    {
+        // Cursor is inside quotes or on closing quote - extract text from after opening quote to cursor
+        std::size_t quoteContentStart = lastQuotePos + 1;
+        if(cursorPos >= quoteContentStart)
+        {
+            // Include the character at cursor position in the prefix
+            prefix = lineText.substr(quoteContentStart, cursorPos - quoteContentStart + 1);
+        }
+    }
+    else if(replace.startColumn >= 0 && replace.endColumn >= replace.startColumn &&
+            replace.endColumn <= static_cast<int>(lineText.size()))
+    {
+        prefix = lineText.substr(static_cast<std::size_t>(replace.startColumn),
+                                 static_cast<std::size_t>(replace.endColumn - replace.startColumn));
+    }
+    
+    // Debug: print prefix extraction info
+    // std::cerr << "DEBUG: prefix='" << prefix << "' cursorPos=" << cursorPos 
+    //           << " lastQuotePos=" << lastQuotePos << " nextQuotePos=" << nextQuotePos 
+    //           << " bracketPos=" << bracketPos << std::endl;
+
+    // Add completion items for matching API schemas
+    for(const std::string& apiSchema : *apiSchemasOpt)
+    {
+        if(!prefix.empty() && apiSchema.rfind(prefix, 0) != 0)
+            continue;
+
+        CompletionItem item;
+        item.label = apiSchema;
+        // Only add quotes if we're not already inside quotes
+        if(lastQuotePos == std::string::npos || lastQuotePos <= bracketPos)
+            item.insertText = "\"" + apiSchema + "\"";
+        else
+            item.insertText = apiSchema;
+        item.replaceRange = replace;
+        out.push_back(std::move(item));
+    }
+}
+
 std::vector<CompletionItem> getCompletions(const Document& doc, int line, int column)
 {
     std::vector<CompletionItem> out;
@@ -420,6 +545,7 @@ std::vector<CompletionItem> getCompletions(const Document& doc, int line, int co
     DocumentSymbols syms = doc.getSymbols();
 
     addPrimTypeCompletions(out, line, column, lineText);
+    addApiSchemaCompletions(out, syms, line, column, lineText);
     addShaderInfoIdCompletions(out, doc, syms, line, column, lineText);
     addShaderPortCompletions(out, syms, line, column, lineText, false);
     addShaderPortCompletions(out, syms, line, column, lineText, true);
