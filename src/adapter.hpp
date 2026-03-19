@@ -69,6 +69,10 @@ std::optional<bool> isValidAppliedAPISchema(const std::string& typeName);
 /** List all registered concrete prim types in USD (for completion). */
 std::optional<std::vector<std::string>> listConcretePrimTypes();
 
+/** List all registered applied API schema types in USD (for completion).
+ *  If primTypeName is provided, filters out auto-apply schemas that don't match the prim type. */
+std::optional<std::vector<std::string>> listAppliedAPISchemas(const std::string& primTypeName = "");
+
 /** Optional: shader node names for discovery. Stub and initial real impl may return nullopt. */
 std::optional<std::vector<std::string>> listShaderNodeNames();
 

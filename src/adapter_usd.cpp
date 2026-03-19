@@ -569,6 +569,76 @@ std::optional<std::vector<std::string>> listConcretePrimTypes()
     return result;
 }
 
+/** Helper function to check if an auto-apply schema applies to the given prim type */
+static bool
+autoApplySchemaAppliesToPrimType(const TfToken& schemaName,
+                                 const std::string& primTypeName,
+                                 const UsdSchemaRegistry::TokenToTokenVectorMap& autoApplySchemas)
+{
+    auto it = autoApplySchemas.find(schemaName);
+    if(it == autoApplySchemas.end())
+        return false; // Not an auto-apply schema, so it applies
+
+    // This is an auto-apply schema, check if it applies to the prim type
+    const std::vector<TfToken>& applicableTypes = it->second;
+    for(const TfToken& applicableType : applicableTypes)
+    {
+        if(applicableType == TfToken(primTypeName))
+        {
+            return true;
+        }
+        // TODO: Check if prim type is derived from applicable type
+        // This would require checking TfType inheritance
+    }
+
+    return false; // Auto-apply schema doesn't apply to this prim type
+}
+
+std::optional<std::vector<std::string>> listAppliedAPISchemas(const std::string& primTypeName)
+{
+    std::vector<std::string> result;
+
+    // Get all types derived from UsdSchemaBase
+    std::set<TfType> types;
+    TfType::Find<UsdSchemaBase>().GetAllDerivedTypes(&types);
+
+    // Get auto-apply schemas for filtering if prim type is specified
+    const UsdSchemaRegistry::TokenToTokenVectorMap* autoApplySchemas = nullptr;
+    if(!primTypeName.empty())
+    {
+        autoApplySchemas = &UsdSchemaRegistry::GetInstance().GetAutoApplyAPISchemas();
+    }
+
+    for(const TfType& t : types)
+    {
+        // Convert to schema name (may be empty for non-schema types)
+        const TfToken name = UsdSchemaRegistry::GetSchemaTypeName(t);
+        assert(!name.IsEmpty());
+
+        // Filter: only applied API schema types (not concrete)
+        if(UsdSchemaRegistry::IsConcrete(name))
+            continue;
+
+        const UsdPrimDefinition* primDef =
+            UsdSchemaRegistry::GetInstance().FindAppliedAPIPrimDefinition(name);
+        if(!primDef)
+            continue;
+
+        // If prim type is specified, filter out auto-apply schemas that don't match
+        if(!primTypeName.empty() && autoApplySchemas)
+        {
+            if(autoApplySchemaAppliesToPrimType(name, primTypeName, *autoApplySchemas))
+                continue;
+        }
+
+        result.push_back(name.GetString());
+    }
+
+    if(result.empty())
+        return std::nullopt;
+    return result;
+}
+
 std::optional<std::string> getShaderPrimSdrDocs(const std::string& shaderId, const int maxPorts)
 {
     static std::unordered_map<std::string, std::string> cache;

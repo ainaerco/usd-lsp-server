@@ -1,5 +1,7 @@
 #include "adapter.hpp"
 #include <filesystem>
+#include <optional>
+#include <vector>
 
 std::optional<std::string> resolveAssetPath(const std::string& assetPath,
                                             const std::string& anchorFilePath)
@@ -62,6 +64,11 @@ std::optional<bool> isValidAppliedAPISchema(const std::string& /*typeName*/)
 }
 
 std::optional<std::vector<std::string>> listConcretePrimTypes()
+{
+    return std::nullopt;
+}
+
+std::optional<std::vector<std::string>> listAppliedAPISchemas(const std::string& /*primTypeName*/)
 {
     return std::nullopt;
 }

@@ -264,7 +264,7 @@ PrimIndex
 - [ ] After attribute type → namespace prefixes
 - [ ] After `=` → type-appropriate literals; token attrs show allowed values
 - [ ] In metadata `(` → valid keys for prim type; `apiSchemas` list
-- [ ] In `apiSchemas = [...]` → registered API schema names
+- [x] In `apiSchemas = [...]` → registered API schema names
 - [ ] In asset path `@` → workspace files; size shown for large files
 - [ ] In SdfPath `</` → prim paths from workspace index
 - [ ] After `references =` / `payload =` → file + prim path

@@ -1,0 +1,103 @@
+# API Schema Completion Test Scenarios
+# This file demonstrates various cursor positions for testing API schema autocomplete
+
+# Scenario 1: Basic API schema completion in empty array
+def Xform "BasicTest" (
+    apiSchemas = [""]
+)
+{
+}
+
+# Scenario 2: API schema completion with prepend syntax
+def Mesh "PrependTest" (
+    prepend apiSchemas = [""]
+)
+{
+}
+
+# Scenario 3: Prefix filtering for API schemas
+def Sphere "PrefixTest" (
+    apiSchemas = [""]  # Cursor after 'G' - should show only API schemas starting with 'G' (GeomModelAPI, etc.)
+)
+{
+}
+
+# Scenario 4: Multiple API schemas with cursor at different positions
+def Cube "MultipleTest" (
+    apiSchemas = ["GeomModelAPI", ""]
+)
+{
+}
+
+# Scenario 5: Different prim types to test auto-apply filtering
+def Xform "XformPrim" (
+    apiSchemas = [""]
+)
+{
+}
+
+def Mesh "MeshPrim" (
+    apiSchemas = [""]
+)
+{
+}
+
+def Shader "ShaderPrim" (
+    apiSchemas = [""]
+)
+{
+}
+
+# Scenario 6: Cursor outside apiSchemas context (should NOT trigger completion)
+def Xform "OutsideContext"
+{
+    uniform token someAttr = ""
+}
+
+# Scenario 7: Incomplete apiSchemas syntax
+def Xform "Incomplete" (
+    apiSchemas = []
+)
+
+# Scenario 8: Complex nested structure
+def "Root"
+{
+    def Xform "Nested" (
+        apiSchemas = [""]
+    )
+    {
+        def Mesh "Child" (
+            apiSchemas = [""]
+        )
+        {
+        }
+    }
+}
+
+# Scenario 9: Real-world API schema examples
+def Xform "RealWorld" (
+    apiSchemas = [""]
+)
+{
+    uniform bool model:applyDrawMode = 0
+    uniform token model:cardGeometry = "cross"
+}
+
+def Mesh "RealWorldMesh" (
+    apiSchemas = [""]
+)
+{
+    uniform token collision:enabled = "default"
+}
+
+# Scenario 10: Edge cases
+def Xform "EdgeCase" (
+    # Empty apiSchemas array
+    apiSchemas = [],
+    
+    # Mixed prepend and regular
+    prepend apiSchemas = [""],
+    apiSchemas = [""]
+)
+{
+}
