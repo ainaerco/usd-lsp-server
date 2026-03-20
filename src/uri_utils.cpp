@@ -1,17 +1,49 @@
 #include "uri_utils.hpp"
 #include <cctype>
+#include <cstdlib>
+
+#include <string>
+#include <string_view>
+#include <cstdlib>
+
+#include <string>
+#include <string_view>
+#include <cstdlib>
 
 std::string uriToPath(const std::string& uri)
 {
-    const char prefix[] = "file://";
-    if(uri.size() > sizeof(prefix) - 1 && uri.compare(0, sizeof(prefix) - 1, prefix) == 0)
-    {
-        std::string path = uri.substr(sizeof(prefix) - 1);
-        while(!path.empty() && path.front() == '/')
-            path.erase(0, 1);
-        return path;
+    constexpr std::string_view prefix = "file://";
+
+    // C++17-compatible prefix check
+    if (uri.compare(0, prefix.size(), prefix) != 0)
+        return uri;
+
+    std::string path(uri.substr(prefix.size()));
+
+    // Remove leading slashes
+    path.erase(0, path.find_first_not_of('/'));
+
+    std::string decoded;
+    decoded.reserve(path.size());
+
+    for (size_t i = 0; i < path.size(); ++i) {
+        if (path[i] == '%' && i + 2 < path.size()) {
+            char hex[3] = { path[i + 1], path[i + 2], '\0' };
+
+            char* end = nullptr;
+            long val = std::strtol(hex, &end, 16);
+
+            if (*end == '\0' && val >= 0 && val <= 255) {
+                decoded += static_cast<char>(val);
+                i += 2;
+                continue;
+            }
+        }
+
+        decoded += path[i];
     }
-    return uri;
+
+    return decoded;
 }
 
 std::string pathToUri(const std::string& path)

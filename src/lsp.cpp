@@ -141,13 +141,15 @@ json locationToLsp(const std::string& file, const TextRange& range)
 {
     /* Ensure absolute path so client never concatenates workspace + path. */
     std::string pathForUri = file;
-    if(!file.empty())
-    {
+    
+    // Only convert to absolute if the path is not already absolute
+    if(!pathForUri.empty() && !std::filesystem::path(pathForUri).is_absolute()) {
         std::filesystem::path p(file);
         if(!p.is_absolute())
             p = std::filesystem::absolute(p);
         pathForUri = p.string();
     }
+
     json j;
     j["uri"] = pathToUri(pathForUri);
     j["range"]["start"]["line"] = range.startLine;
@@ -326,7 +328,17 @@ json handleDefinition(const json& params)
 
 json handleTypeDefinition(const json& params)
 {
-    return handleDefinition(params);
+    std::string uri = params["textDocument"]["uri"].get<std::string>();
+    std::string key = normalizeDocUri(uri);
+    int line = params["position"]["line"].get<int>();
+    int column = params["position"]["character"].get<int>();
+    auto it = g_documents.find(key);
+    if(it == g_documents.end())
+        return json(nullptr);
+    std::optional<Location> loc = resolveTypeDefinition(it->second, line, column);
+    if(!loc.has_value())
+        return json(nullptr);
+    return locationToLsp(loc->file, loc->range);
 }
 
 json handleReferences(const json& params)

@@ -113,16 +113,24 @@ public:
                        std::vector<std::string> targets,
                        std::string file,
                        TextRange range);
+    RelationshipSymbol(std::string primPath,
+                       std::string name,
+                       std::vector<std::string> targets,
+                       std::vector<TextRange> targetRanges,
+                       std::string file,
+                       TextRange range);
 
     const std::string& primPath() const;
     const std::string& name() const;
     const std::vector<std::string>& targets() const;
+    const std::vector<TextRange>& targetRanges() const;
     const std::string& file() const;
     const TextRange& range() const;
 
     void setPrimPath(std::string primPath);
     void setName(std::string name);
     void setTargets(std::vector<std::string> targets);
+    void setTargetRanges(std::vector<TextRange> targetRanges);
     void setFile(std::string file);
     void setRange(TextRange range);
 
@@ -130,6 +138,41 @@ private:
     std::string m_primPath;
     std::string m_name;
     std::vector<std::string> m_targets;
+    std::vector<TextRange> m_targetRanges;
+    std::string m_file;
+    TextRange m_range;
+};
+
+class ConnectionSymbol
+{
+public:
+    ConnectionSymbol() = default;
+    ConnectionSymbol(std::string primPath,
+                     std::string attrName,
+                     std::string connectionPath,
+                     TextRange pathRange,
+                     std::string file,
+                     TextRange range);
+
+    const std::string& primPath() const;
+    const std::string& attrName() const;
+    const std::string& connectionPath() const;
+    const TextRange& pathRange() const;
+    const std::string& file() const;
+    const TextRange& range() const;
+
+    void setPrimPath(std::string primPath);
+    void setAttrName(std::string attrName);
+    void setConnectionPath(std::string connectionPath);
+    void setPathRange(TextRange pathRange);
+    void setFile(std::string file);
+    void setRange(TextRange range);
+
+private:
+    std::string m_primPath;
+    std::string m_attrName;
+    std::string m_connectionPath;
+    TextRange m_pathRange;
     std::string m_file;
     TextRange m_range;
 };
@@ -139,4 +182,5 @@ struct DocumentSymbols
     std::vector<PrimSymbol> prims;
     std::vector<PropertySymbol> properties;
     std::vector<RelationshipSymbol> relationships;
+    std::vector<ConnectionSymbol> connections;
 };

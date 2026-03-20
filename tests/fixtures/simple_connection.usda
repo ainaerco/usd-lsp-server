@@ -1,0 +1,10 @@
+#usda 1.0
+
+def Xform "World" {
+    def Xform "Target" {
+    }
+
+    def Xform "Source" {
+        float radius.connect = </World/Target>
+    }
+}

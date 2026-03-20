@@ -24,9 +24,19 @@ struct HoverInfo
 /**
  * Resolve the definition location for the symbol at (line, column) in the document.
  * Single-file only: searches only within the same document's symbol index.
+ * For relationship target paths: navigates to relationship declaration (not prim).
+ * For attribute connection paths: navigates to attribute definition (if present) or prim (if no attribute).
  * Returns nullopt if position is not on a symbol reference or definition.
  */
 std::optional<Location> resolveDefinition(const Document& doc, int line, int column);
+
+/**
+ * Resolve the type definition location for the symbol at (line, column) in the document.
+ * For relationship target paths: navigates to relationship declaration (not prim).
+ * For attribute connection paths: navigates to attribute definition (not prim).
+ * Returns nullopt if position is not on a type-definable symbol.
+ */
+std::optional<Location> resolveTypeDefinition(const Document& doc, int line, int column);
 
 /**
  * Get hover information for the symbol at (line, column).

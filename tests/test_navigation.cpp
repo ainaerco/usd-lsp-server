@@ -308,3 +308,83 @@ def "B" {
     EXPECT_TRUE(foundA);
     EXPECT_TRUE(foundB) << "both docs reference same asset";
 }
+
+TEST(Navigation, ResolveDefinition_RelationshipTargetPath)
+{
+    std::string text = readFile("fixtures/relationship_targets.usda");
+    if(text.empty())
+        GTEST_SKIP() << "fixtures/relationship_targets.usda not found (run from build/tests)";
+    Document doc(text, "fixtures/relationship_targets.usda");
+    doc.getParseResult();
+    std::size_t pos = text.find("</World/TargetPrim>");
+    ASSERT_NE(pos, std::string::npos) << "fixture should contain </World/TargetPrim>";
+    auto [line, col] = offsetToPoint(text, pos + 2);
+    std::optional<Location> loc = resolveDefinition(doc, line, col);
+    ASSERT_TRUE(loc.has_value()) << "position on </World/TargetPrim> should resolve to prim";
+    EXPECT_EQ(loc->file, "fixtures/relationship_targets.usda");
+    EXPECT_EQ(loc->range.startLine, 3) << "TargetPrim is defined on line 3 (0-based)";
+}
+
+TEST(Navigation, ResolveDefinition_AttributeConnectionPath)
+{
+    std::string text = readFile("fixtures/attribute_connections.usda");
+    if(text.empty())
+        GTEST_SKIP() << "fixtures/attribute_connections.usda not found (run from build/tests)";
+    Document doc(text, "fixtures/attribute_connections.usda");
+    doc.getParseResult();
+    std::size_t pos = text.find("</World/BaseMat/PBRShader.outputs:surface>");
+    ASSERT_NE(pos, std::string::npos) << "fixture should contain connection path";
+    auto [line, col] = offsetToPoint(text, pos + 2);
+    std::optional<Location> loc = resolveDefinition(doc, line, col);
+    ASSERT_TRUE(loc.has_value()) << "position on connection path should resolve to attribute";
+    EXPECT_EQ(loc->file, "fixtures/attribute_connections.usda");
+    EXPECT_EQ(loc->range.startLine, 9) << "outputs:surface attribute is defined on line 10 (1-based)";
+}
+
+TEST(Navigation, ResolveTypeDefinition_RelationshipTargetPath)
+{
+    std::string text = readFile("fixtures/relationship_targets.usda");
+    if(text.empty())
+        GTEST_SKIP() << "fixtures/relationship_targets.usda not found (run from build/tests)";
+    Document doc(text, "fixtures/relationship_targets.usda");
+    doc.getParseResult();
+    std::size_t pos = text.find("</World/TargetPrim>");
+    ASSERT_NE(pos, std::string::npos) << "fixture should contain </World/TargetPrim>";
+    auto [line, col] = offsetToPoint(text, pos + 2);
+    std::optional<Location> loc = resolveTypeDefinition(doc, line, col);
+    ASSERT_TRUE(loc.has_value()) << "position on </World/TargetPrim> should resolve to relationship declaration";
+    EXPECT_EQ(loc->file, "fixtures/relationship_targets.usda");
+    EXPECT_EQ(loc->range.startLine, 7) << "relationship declaration is on line 8 (1-based)";
+}
+
+TEST(Navigation, ResolveTypeDefinition_AttributeConnectionPath)
+{
+    std::string text = readFile("fixtures/attribute_connections.usda");
+    if(text.empty())
+        GTEST_SKIP() << "fixtures/attribute_connections.usda not found (run from build/tests)";
+    Document doc(text, "fixtures/attribute_connections.usda");
+    doc.getParseResult();
+    std::size_t pos = text.find("</World/BaseMat/PBRShader.outputs:surface>");
+    ASSERT_NE(pos, std::string::npos) << "fixture should contain connection path";
+    auto [line, col] = offsetToPoint(text, pos + 2);
+    std::optional<Location> loc = resolveTypeDefinition(doc, line, col);
+    ASSERT_TRUE(loc.has_value()) << "position on connection path should resolve to attribute definition";
+    EXPECT_EQ(loc->file, "fixtures/attribute_connections.usda");
+    EXPECT_EQ(loc->range.startLine, 9) << "outputs:surface attribute is defined on line 10 (1-based)";
+}
+
+TEST(Navigation, ResolveDefinition_SimpleConnectionPath)
+{
+    std::string text = readFile("fixtures/simple_connection.usda");
+    if(text.empty())
+        GTEST_SKIP() << "fixtures/simple_connection.usda not found (run from build/tests)";
+    Document doc(text, "fixtures/simple_connection.usda");
+    doc.getParseResult();
+    std::size_t pos = text.find("</World/Target>");
+    ASSERT_NE(pos, std::string::npos) << "fixture should contain connection path";
+    auto [line, col] = offsetToPoint(text, pos + 2);
+    std::optional<Location> loc = resolveDefinition(doc, line, col);
+    ASSERT_TRUE(loc.has_value()) << "position on connection path should resolve to prim";
+    EXPECT_EQ(loc->file, "fixtures/simple_connection.usda");
+    EXPECT_EQ(loc->range.startLine, 3) << "Target is defined on line 4 (1-based)";
+}
