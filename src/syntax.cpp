@@ -395,6 +395,14 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                     if(ts_node_is_null(nameNode))
                         nameNode = findChildByType(stmt, "identifier");
                     std::string attrName = nodeText(nameNode, text);
+                    
+                    // Check for attribute_property (.connect or .timeSamples suffix)
+                    TSNode propNode = findChildByType(stmt, "attribute_property");
+                    if(!ts_node_is_null(propNode))
+                    {
+                        attrName += "." + nodeText(propNode, text);
+                    }
+                    
                     if(!attrName.empty())
                     {
                         PropertySymbol prop(primPath,
@@ -414,6 +422,46 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                         if(attrName == "info:id" && prop.defaultValue().has_value())
                             shaderId = prop.defaultValue();
                         out.properties.push_back(std::move(prop));
+
+                        // Check for attribute connections (.connect suffix)
+                        if(attrName.find(".connect") != std::string::npos)
+                        {
+                            // Search recursively for prim_path node anywhere in the statement
+                            std::vector<TSNode> nodesToCheck;
+                            nodesToCheck.push_back(stmt);
+                            TSNode pathNode = {0};
+                            while(!nodesToCheck.empty() && ts_node_is_null(pathNode))
+                            {
+                                TSNode current = nodesToCheck.back();
+                                nodesToCheck.pop_back();
+                                
+                                // Check if current node is prim_path
+                                if(std::strcmp(ts_node_type(current), "prim_path") == 0)
+                                {
+                                    pathNode = current;
+                                    break;
+                                }
+                                
+                                // Add children to search
+                                const uint32_t childCount = ts_node_child_count(current);
+                                for(uint32_t k = 0; k < childCount; ++k)
+                                {
+                                    nodesToCheck.push_back(ts_node_child(current, k));
+                                }
+                            }
+                            
+                            if(!ts_node_is_null(pathNode))
+                            {
+                                std::string connectionPath = nodeText(pathNode, text);
+                                ConnectionSymbol conn(primPath,
+                                                      attrName,
+                                                      connectionPath,
+                                                      nodeToTextRange(pathNode),
+                                                      filePath,
+                                                      nodeToTextRange(stmt));
+                                out.connections.push_back(std::move(conn));
+                            }
+                        }
                     }
                 }
                 else if(std::strcmp(stmtType, "relationship_declaration") == 0)
@@ -439,6 +487,7 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                         nameNode = findChildByType(stmt, "identifier");
                     std::string relName = nodeText(nameNode, text);
                     std::vector<std::string> targets;
+                    std::vector<TextRange> targetRanges;
                     TSNode pathsNode = findChildByType(stmt, "prim_paths");
                     if(!ts_node_is_null(pathsNode))
                     {
@@ -447,20 +496,27 @@ void extractPrimsAndPropertiesRecursive(TSNode node,
                         {
                             TSNode pathNode = ts_node_child(pathsNode, k);
                             if(std::strcmp(ts_node_type(pathNode), "prim_path") == 0)
+                            {
                                 targets.push_back(nodeText(pathNode, text));
+                                targetRanges.push_back(nodeToTextRange(pathNode));
+                            }
                         }
                     }
                     else
                     {
                         TSNode pathNode = findChildByType(stmt, "prim_path");
                         if(!ts_node_is_null(pathNode))
+                        {
                             targets.push_back(nodeText(pathNode, text));
+                            targetRanges.push_back(nodeToTextRange(pathNode));
+                        }
                     }
                     if(!relName.empty())
                     {
                         RelationshipSymbol rel(primPath,
                                                relName,
                                                std::move(targets),
+                                               std::move(targetRanges),
                                                filePath,
                                                nodeToTextRange(stmt));
                         out.relationships.push_back(std::move(rel));

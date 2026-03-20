@@ -4,6 +4,7 @@
 #include "syntax.hpp"
 #include "text_utils.hpp"
 #include <cctype>
+#include <iostream>
 
 static bool positionInRange(int line, int column, const TextRange& r)
 {
@@ -122,6 +123,59 @@ std::optional<Location> resolveDefinition(const Document& doc, int line, int col
             return loc;
         }
     }
+    // Check relationship target paths
+    for(const RelationshipSymbol& rel : syms.relationships)
+    {
+        const std::vector<TextRange>& targetRanges = rel.targetRanges();
+        const std::vector<std::string>& targets = rel.targets();
+        for(std::size_t i = 0; i < targetRanges.size(); ++i)
+        {
+            if(positionInRange(line, column, targetRanges[i]))
+            {
+                std::string path = normalizePrimPath(targets[i]);
+                if(path.empty())
+                    return std::nullopt;
+                for(const PrimSymbol& prim : syms.prims)
+                {
+                    if(prim.primPath() == path)
+                    {
+                        Location loc;
+                        loc.file = prim.file();
+                        loc.range = prim.range();
+                        return loc;
+                    }
+                }
+                return std::nullopt;
+            }
+        }
+    }
+    // Check attribute connection paths
+    for(const ConnectionSymbol& conn : syms.connections)
+    {
+        if(positionInRange(line, column, conn.pathRange()))
+        {
+            std::string connectionPath = conn.connectionPath();
+            std::string primPart = connectionPath;
+            // Strip .attr suffix to get prim path
+            auto dot = primPart.rfind('.');
+            if(dot != std::string::npos)
+                primPart = primPart.substr(0, dot);
+            std::string path = normalizePrimPath(primPart);
+            if(path.empty())
+                return std::nullopt;
+            for(const PrimSymbol& prim : syms.prims)
+            {
+                if(prim.primPath() == path)
+                {
+                    Location loc;
+                    loc.file = prim.file();
+                    loc.range = prim.range();
+                    return loc;
+                }
+            }
+            return std::nullopt;
+        }
+    }
     for(const PrimSymbol& prim : syms.prims)
     {
         if(positionInRange(line, column, prim.range()))
@@ -132,6 +186,79 @@ std::optional<Location> resolveDefinition(const Document& doc, int line, int col
             return loc;
         }
     }
+    return std::nullopt;
+}
+
+std::optional<Location> resolveTypeDefinition(const Document& doc, int line, int column)
+{
+    const std::string& text = doc.text();
+    std::size_t offset = positionToOffset(text, line, column);
+    NodeAtOffset node = getNodeAtOffset(doc.getParseResult(), text, offset);
+    if(!node.valid())
+        return std::nullopt;
+    DocumentSymbols syms = doc.getSymbols();
+
+    // Check relationship target paths - navigate to relationship declaration
+    for(const RelationshipSymbol& rel : syms.relationships)
+    {
+        const std::vector<TextRange>& targetRanges = rel.targetRanges();
+        for(std::size_t i = 0; i < targetRanges.size(); ++i)
+        {
+            if(positionInRange(line, column, targetRanges[i]))
+            {
+                Location loc;
+                loc.file = rel.file();
+                loc.range = rel.range();
+                return loc;
+            }
+        }
+    }
+
+    // Check attribute connection paths - navigate to attribute definition
+    for(const ConnectionSymbol& conn : syms.connections)
+    {
+        if(positionInRange(line, column, conn.pathRange()))
+        {
+            std::string connectionPath = conn.connectionPath();
+            std::string primPart = connectionPath;
+            std::string attrPart;
+            // Extract attribute name from connection path
+            auto dot = primPart.rfind('.');
+            if(dot != std::string::npos)
+            {
+                attrPart = primPart.substr(dot + 1);
+                primPart = primPart.substr(0, dot);
+            }
+            std::string path = normalizePrimPath(primPart);
+            if(path.empty() || attrPart.empty())
+                return std::nullopt;
+            // Find the prim
+            const PrimSymbol* targetPrim = nullptr;
+            for(const PrimSymbol& prim : syms.prims)
+            {
+                if(prim.primPath() == path)
+                {
+                    targetPrim = &prim;
+                    break;
+                }
+            }
+            if(!targetPrim)
+                return std::nullopt;
+            // Find the attribute on that prim
+            for(const PropertySymbol& prop : syms.properties)
+            {
+                if(prop.primPath() == path && prop.propertyName() == attrPart)
+                {
+                    Location loc;
+                    loc.file = prop.file();
+                    loc.range = prop.range();
+                    return loc;
+                }
+            }
+            return std::nullopt;
+        }
+    }
+
     return std::nullopt;
 }
 

@@ -23,6 +23,11 @@ target_link_libraries(test_navigation PRIVATE usd_lsp_core GTest::gtest_main)
 target_include_directories(test_navigation PRIVATE ${CMAKE_SOURCE_DIR}/src)
 gtest_discover_tests(test_navigation WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
+add_executable(test_debug_connections test_debug_connections.cpp)
+target_link_libraries(test_debug_connections PRIVATE usd_lsp_core GTest::gtest_main)
+target_include_directories(test_debug_connections PRIVATE ${CMAKE_SOURCE_DIR}/src)
+gtest_discover_tests(test_debug_connections WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
 add_executable(test_hover_shader_docs test_hover_shader_docs.cpp)
 target_link_libraries(test_hover_shader_docs PRIVATE usd_lsp_core GTest::gtest_main)
 target_include_directories(test_hover_shader_docs PRIVATE ${CMAKE_SOURCE_DIR}/src)

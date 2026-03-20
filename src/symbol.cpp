@@ -207,6 +207,17 @@ RelationshipSymbol::RelationshipSymbol(std::string primPath,
 {
 }
 
+RelationshipSymbol::RelationshipSymbol(std::string primPath,
+                                       std::string name,
+                                       std::vector<std::string> targets,
+                                       std::vector<TextRange> targetRanges,
+                                       std::string file,
+                                       TextRange range)
+    : m_primPath(std::move(primPath)), m_name(std::move(name)), m_targets(std::move(targets)),
+      m_targetRanges(std::move(targetRanges)), m_file(std::move(file)), m_range(range)
+{
+}
+
 const std::string& RelationshipSymbol::primPath() const
 {
     return m_primPath;
@@ -253,6 +264,88 @@ void RelationshipSymbol::setFile(std::string file)
 }
 
 void RelationshipSymbol::setRange(TextRange range)
+{
+    m_range = range;
+}
+
+const std::vector<TextRange>& RelationshipSymbol::targetRanges() const
+{
+    return m_targetRanges;
+}
+
+void RelationshipSymbol::setTargetRanges(std::vector<TextRange> targetRanges)
+{
+    m_targetRanges = std::move(targetRanges);
+}
+
+ConnectionSymbol::ConnectionSymbol(std::string primPath,
+                                     std::string attrName,
+                                     std::string connectionPath,
+                                     TextRange pathRange,
+                                     std::string file,
+                                     TextRange range)
+    : m_primPath(std::move(primPath)), m_attrName(std::move(attrName)),
+      m_connectionPath(std::move(connectionPath)), m_pathRange(pathRange),
+      m_file(std::move(file)), m_range(range)
+{
+}
+
+const std::string& ConnectionSymbol::primPath() const
+{
+    return m_primPath;
+}
+
+const std::string& ConnectionSymbol::attrName() const
+{
+    return m_attrName;
+}
+
+const std::string& ConnectionSymbol::connectionPath() const
+{
+    return m_connectionPath;
+}
+
+const TextRange& ConnectionSymbol::pathRange() const
+{
+    return m_pathRange;
+}
+
+const std::string& ConnectionSymbol::file() const
+{
+    return m_file;
+}
+
+const TextRange& ConnectionSymbol::range() const
+{
+    return m_range;
+}
+
+void ConnectionSymbol::setPrimPath(std::string primPath)
+{
+    m_primPath = std::move(primPath);
+}
+
+void ConnectionSymbol::setAttrName(std::string attrName)
+{
+    m_attrName = std::move(attrName);
+}
+
+void ConnectionSymbol::setConnectionPath(std::string connectionPath)
+{
+    m_connectionPath = std::move(connectionPath);
+}
+
+void ConnectionSymbol::setPathRange(TextRange pathRange)
+{
+    m_pathRange = pathRange;
+}
+
+void ConnectionSymbol::setFile(std::string file)
+{
+    m_file = std::move(file);
+}
+
+void ConnectionSymbol::setRange(TextRange range)
 {
     m_range = range;
 }

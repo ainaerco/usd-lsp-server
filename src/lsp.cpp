@@ -326,7 +326,17 @@ json handleDefinition(const json& params)
 
 json handleTypeDefinition(const json& params)
 {
-    return handleDefinition(params);
+    std::string uri = params["textDocument"]["uri"].get<std::string>();
+    std::string key = normalizeDocUri(uri);
+    int line = params["position"]["line"].get<int>();
+    int column = params["position"]["character"].get<int>();
+    auto it = g_documents.find(key);
+    if(it == g_documents.end())
+        return json(nullptr);
+    std::optional<Location> loc = resolveTypeDefinition(it->second, line, column);
+    if(!loc.has_value())
+        return json(nullptr);
+    return locationToLsp(loc->file, loc->range);
 }
 
 json handleReferences(const json& params)
