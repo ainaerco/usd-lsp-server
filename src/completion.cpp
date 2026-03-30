@@ -58,7 +58,7 @@ static TextRange wordReplaceRangeInLine(
 
     int right = left;
 
-    while(left > minCol)
+    while(left > minCol && left > 0)
     {
         char c = lineText[static_cast<std::size_t>(left - 1)];
         if(!isIdentChar(c))
@@ -288,7 +288,7 @@ static void addPrimTypeCompletions(std::vector<CompletionItem>& out,
 
     // Determine replace range: from after keyword to cursor or end of current word
     int minCol = afterKeyword;
-    int maxCol = static_cast<int>(lineText.size());
+    int maxCol = lineText.empty() ? 0 : static_cast<int>(lineText.size()) - 1;
 
     // Skip whitespace after keyword
     while(minCol < maxCol &&
@@ -345,7 +345,7 @@ static void addShaderPortCompletions(std::vector<CompletionItem>& out,
         return;
 
     int minCol = afterColon;
-    int maxCol = static_cast<int>(lineText.size());
+    int maxCol = lineText.empty() ? 0 : static_cast<int>(lineText.size()) - 1;
     TextRange replace = wordReplaceRangeInLine(lineText, line, column, minCol, maxCol);
 
     std::string prefix;

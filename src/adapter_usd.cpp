@@ -548,6 +548,9 @@ std::optional<std::vector<std::string>> listConcretePrimTypes()
 {
     std::vector<std::string> result;
 
+    // Ensure USD schema registry is properly initialized
+    UsdSchemaRegistry& reg = UsdSchemaRegistry::GetInstance();
+
     // Get all types derived from UsdTyped
     std::set<TfType> types;
     TfType::Find<UsdSchemaBase>().GetAllDerivedTypes(&types);
@@ -556,7 +559,8 @@ std::optional<std::vector<std::string>> listConcretePrimTypes()
     {
         // Convert to schema name (may be empty for non-schema types)
         const TfToken name = UsdSchemaRegistry::GetSchemaTypeName(t);
-        assert(!name.IsEmpty());
+        if(name.IsEmpty())
+            continue;
 
         // Filter: only concrete prim types
         if(UsdSchemaRegistry::IsConcrete(name))
@@ -564,6 +568,7 @@ std::optional<std::vector<std::string>> listConcretePrimTypes()
             result.push_back(name.GetString());
         }
     }
+    
     if(result.empty())
         return std::nullopt;
     return result;
