@@ -55,6 +55,22 @@ npm install
 npm run compile
 ```
 
+### Packaging as .vsix
+
+To create a distributable `.vsix` package:
+
+1. **Install vsce** (if not already installed):
+   ```bash
+   npm install -g @vscode/vsce
+   ```
+
+2. **Package the extension**:
+   ```bash
+   vsce package
+   ```
+
+This creates `usd-lsp-<version>.vsix` in the `vscode-extension/` folder. Install it via **Extensions: Install from VSIX** in VS Code.
+
 ## License
 
 GPL-3.0 (see repository root LICENSE).
